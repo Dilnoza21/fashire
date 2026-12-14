@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import { Archivo, Bodoni_Moda } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-const serif = Playfair_Display({ variable: "--font-playfair", subsets: ["latin", "latin-ext", "cyrillic"], display: "swap" });
-const sans = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext", "cyrillic"], display: "swap" });
+const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin", "latin-ext"], axes: ["wdth"], display: "swap" });
+const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin", "latin-ext"], style: ["italic"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "Fashire — moda dizaynerlari uchun kafolatli platforma",
@@ -13,14 +13,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="uz" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="uz" className={`${archivo.variable} ${bodoni.variable}`}>
       <body className="min-h-screen bg-paper text-ink antialiased">
         <SiteHeader />
         <main>{children}</main>
-        <footer className="mt-32 border-t rule">
-          <div className="mx-auto flex max-w-[1680px] items-center justify-between px-10 py-8">
-            <span className="display text-xl">Fashire</span>
-            <span className="eyebrow">Toshkent · Kafolatli moda frilans · 2026</span>
+        <footer className="relative mt-32 overflow-hidden border-t rule">
+          <div aria-hidden className="satin absolute -right-[10%] -top-16 h-72 w-[60%] opacity-45" />
+          <div className="relative mx-auto flex max-w-[1680px] items-end justify-between px-10 pb-10 pt-28">
+            <span className="display wide text-[56px] leading-none">Fashire</span>
+            <span className="text-[13px] text-muted">Toshkent · kafolatli moda frilans · 2026</span>
           </div>
         </footer>
       </body>
