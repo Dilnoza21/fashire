@@ -84,3 +84,8 @@ export interface SendMessageResult { message: ChatMessage; delivered: boolean; w
 export interface AdminUser { id: string; phoneNumber: string; fullName: string; role: Role; isPro: boolean }
 
 export interface ConversationInfo { peerId: string; peerName: string; orderTitle: string; contract: Contract | null }
+
+export interface DesignerCard {
+  id: string; fullName: string; specialization: string; city: string; isPro: boolean; isPromoted: boolean; completedOrdersCount: number;
+  skillScore: number; rating: number; ratingCount: number; verifiedWorksCount: number; topTags: string[]; coverImageUrl: string | null;
+}
