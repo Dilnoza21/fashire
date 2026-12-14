@@ -6,13 +6,14 @@ import { api, errorMessage } from "@/lib/api";
 import { setSession } from "@/lib/session";
 import type { AuthResponse, Role } from "@/lib/types";
 import { Button, Eyebrow, Notice } from "@/components/ui";
-import { ArrowRight, Briefcase, KeyRound, LogIn, Palette } from "lucide-react";
+import { ArrowRight, Briefcase, Gavel, KeyRound, LogIn, Palette } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 const DEV_CODE = "12345";
 const DEMO = {
   client: { phone: "+998900000004", role: "Client" as Role, who: "" },
   designer: { phone: "+998900000011", role: "Designer" as Role, who: "Nodira Yusupova" },
+  admin: { phone: "+998900000001", role: "Admin" as Role, who: "" },
 };
 
 function LoginForm() {
@@ -28,7 +29,7 @@ function LoginForm() {
 
   const finish = (auth: AuthResponse) => {
     setSession(auth);
-    router.push(next ?? (auth.user.role === "Client" ? "/client/new" : "/client"));
+    router.push(next ?? (auth.user.role === "Client" ? "/client/new" : auth.user.role === "Admin" ? "/admin" : "/client"));
   };
 
   const verify = async (p: string, c: string, r: Role, key: string) => {
@@ -70,8 +71,8 @@ function LoginForm() {
               <button key={key} onClick={() => verify(d.phone, DEV_CODE, d.role, key)} disabled={!!busy}
                 className="group flex w-full items-center justify-between rounded-[20px] border rule bg-white/60 px-6 py-5 text-left transition-[background-color,color,transform] duration-200 active:scale-[0.98] hover:bg-ink hover:text-paper disabled:opacity-50">
                 <span>
-                  <span className="flex items-center gap-2 text-[14px] font-medium">{key === "client" ? <Briefcase size={16} strokeWidth={1.75} aria-hidden /> : <Palette size={16} strokeWidth={1.75} aria-hidden />}{key === "client" ? t.login.asClient : t.login.asDesigner}</span>
-                  <span className="mt-1.5 block text-[13px] text-muted group-hover:text-paper/70">{key === "client" ? t.login.clientWho : d.who} · {d.phone}</span>
+                  <span className="flex items-center gap-2 text-[14px] font-medium">{key === "client" ? <Briefcase size={16} strokeWidth={1.75} aria-hidden /> : key === "admin" ? <Gavel size={16} strokeWidth={1.75} aria-hidden /> : <Palette size={16} strokeWidth={1.75} aria-hidden />}{key === "client" ? t.login.asClient : key === "admin" ? t.admin.asAdmin : t.login.asDesigner}</span>
+                  <span className="mt-1.5 block text-[13px] text-muted group-hover:text-paper/70">{key === "client" ? t.login.clientWho : key === "admin" ? t.admin.adminWho : d.who} · {d.phone}</span>
                 </span>
                 <span className="transition-transform duration-300 group-hover:translate-x-1">
                   {busy === key ? <span className="block h-4 w-4 animate-spin rounded-full border border-current border-t-transparent" /> : <ArrowRight size={20} strokeWidth={1.75} aria-hidden />}

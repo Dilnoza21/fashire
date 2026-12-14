@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Crown, CreditCard, LayoutGrid, UserRound, LogIn, LogOut, MessagesSquare, Plus } from "lucide-react";
+import { Crown, CreditCard, Gavel, LayoutGrid, UserRound, LogIn, LogOut, MessagesSquare, Plus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { setSession, useSession } from "@/lib/session";
@@ -50,7 +50,8 @@ export function SiteHeader() {
           {chatRole(role) && <NavButton href="/messages" icon={MessagesSquare} label={t.nav.messages} active={is("/messages")} badge={unread} />}
           {role === "Client" && <NavButton href="/payment" icon={CreditCard} label={t.nav.payment} active={is("/payment")} />}
           {role === "Designer" && <NavButton href="/payment?item=pro" icon={Crown} label={t.nav.pro} active={is("/payment")} />}
-          {session && <NavButton href="/client" icon={UserRound} label={t.nav.cabinet} active={path === "/client"} />}
+          {chatRole(role) && <NavButton href="/client" icon={UserRound} label={t.nav.cabinet} active={path === "/client"} />}
+          {role === "Admin" && <NavButton href="/admin" icon={Gavel} label={t.admin.nav} active={is("/admin")} />}
         </nav>
         <div className="flex items-center gap-2">
           {(!session || session.user.role === "Client") && (
