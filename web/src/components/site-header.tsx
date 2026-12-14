@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CreditCard, LayoutGrid, UserRound, LogIn, LogOut, MessagesSquare, Plus } from "lucide-react";
+import { Crown, CreditCard, LayoutGrid, UserRound, LogIn, LogOut, MessagesSquare, Plus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { setSession, useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
-import { unreadTotal, useConversations } from "@/lib/mock-store";
+import { chatRole, unreadTotal, useConversations } from "@/lib/mock-store";
 import { LangSwitch } from "./lang-switch";
 
 /** Navigation drawn as buttons (icon + label, 40 px tall); they stay links so open-in-new-tab and history keep working. */
@@ -30,7 +30,8 @@ export function SiteHeader() {
   const path = usePathname();
   const router = useRouter();
   const t = useT();
-  const unread = unreadTotal(useConversations());
+  const role = session?.user.role;
+  const unread = unreadTotal(useConversations(chatRole(role)));
 
   const logout = async () => {
     if (session?.refreshToken) await api("/api/auth/logout", { body: { refreshToken: session.refreshToken }, token: null }).catch(() => {});
@@ -45,8 +46,10 @@ export function SiteHeader() {
         <Link href="/" aria-label={t.nav.home} className="display wide text-[26px] tracking-[-0.03em]">Fashire</Link>
         <nav aria-label={t.nav.menu} className="flex items-center gap-1 rounded-full border border-white/80 bg-paper-deep/60 p-1">
           <NavButton href="/projects" icon={LayoutGrid} label={t.nav.projects} active={is("/projects")} />
-          <NavButton href="/messages" icon={MessagesSquare} label={t.nav.messages} active={is("/messages")} badge={unread} />
-          <NavButton href="/payment" icon={CreditCard} label={t.nav.payment} active={is("/payment")} />
+          {/* Messages: brands and designers. Payment: brands only; designers get PRO (their own paid services) instead. */}
+          {chatRole(role) && <NavButton href="/messages" icon={MessagesSquare} label={t.nav.messages} active={is("/messages")} badge={unread} />}
+          {role === "Client" && <NavButton href="/payment" icon={CreditCard} label={t.nav.payment} active={is("/payment")} />}
+          {role === "Designer" && <NavButton href="/payment?item=pro" icon={Crown} label={t.nav.pro} active={is("/payment")} />}
           {session && <NavButton href="/client" icon={UserRound} label={t.nav.cabinet} active={path === "/client"} />}
         </nav>
         <div className="flex items-center gap-2">

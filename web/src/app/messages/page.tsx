@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Check, CheckCheck, CreditCard, FileText, Info, Paperclip, Search, SendHorizontal, ShieldCheck, X } from "lucide-react";
 import { clock, money, useLang, useT, type Lang } from "@/lib/i18n";
 import { AUTO_REPLIES, leaks, type MockConversation, type MockMessage } from "@/lib/mock";
-import { updateConversations, useConversations } from "@/lib/mock-store";
+import { updateConversations, useConversations, type ChatRole } from "@/lib/mock-store";
+import { RoleGate } from "@/components/role-gate";
 
 const text = (m: MockMessage, lang: Lang) => (typeof m.text === "string" ? m.text : m.text[lang]);
 const last = (c: MockConversation) => c.messages[c.messages.length - 1];
@@ -14,7 +15,7 @@ const last = (c: MockConversation) => c.messages[c.messages.length - 1];
 function Avatar({ c, size = 44, inverted }: { c: MockConversation; size?: number; inverted?: boolean }) {
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
-      <span className={`grid h-full w-full place-items-center rounded-full text-[14px] font-semibold ${inverted ? "bg-white/15 text-paper" : "sheen"}`}>{c.deal.initials}</span>
+      <span className={`grid h-full w-full place-items-center rounded-full text-[14px] font-semibold ${inverted ? "bg-white/15 text-paper" : "sheen"}`}>{c.with.initials}</span>
       {c.online && <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ${inverted ? "ring-ink" : "ring-white"}`} />}
     </span>
   );
@@ -28,10 +29,10 @@ function StatusIcon({ m, seen }: { m: MockMessage; seen: boolean }) {
     : <Check size={15} strokeWidth={2} className="text-muted" aria-label={t.messages.sent} />;
 }
 
-function Inbox() {
+function Inbox({ role }: { role: ChatRole }) {
   const t = useT();
   const { lang } = useLang();
-  const all = useConversations();
+  const all = useConversations(role);
   const params = useSearchParams();
   const [activeId, setActiveId] = useState(params.get("c") ?? "c1");
   const [query, setQuery] = useState("");
@@ -49,15 +50,15 @@ function Inbox() {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (all ?? [])
-      .filter(c => !q || c.deal.designer.toLowerCase().includes(q) || c.deal.project[lang].toLowerCase().includes(q))
+      .filter(c => !q || c.with.name.toLowerCase().includes(q) || c.deal.project[lang].toLowerCase().includes(q))
       .sort((a, b) => last(b).at - last(a).at);
   }, [all, query, lang]);
   const active = all?.find(c => c.id === activeId) ?? null;
 
   // Opening a conversation reads it.
   useEffect(() => {
-    if (active?.unread) updateConversations(cs => cs.map(c => (c.id === active.id ? { ...c, unread: 0 } : c)));
-  }, [active?.id, active?.unread]);
+    if (active?.unread) updateConversations(role, cs => cs.map(c => (c.id === active.id ? { ...c, unread: 0 } : c)));
+  }, [role, active?.id, active?.unread]);
   useEffect(() => { setWarning(false); setDraft(""); }, [activeId]);
   useEffect(() => {
     const el = scroller.current;
@@ -71,7 +72,7 @@ function Inbox() {
     setWarning(false); setDraft("");
     const id = `u${Date.now()}`;
     const cid = active.id;
-    updateConversations(cs => cs.map(c => (c.id === cid ? { ...c, messages: [...c.messages, { id, from: "me", text: body, at: Date.now() }] } : c)));
+    updateConversations(role, cs => cs.map(c => (c.id === cid ? { ...c, messages: [...c.messages, { id, from: "me", text: body, at: Date.now() }] } : c)));
     // Demo counterpart: reads after a moment, types, answers.
     timers.current.push(
       setTimeout(() => setSeenUpTo(s => ({ ...s, [cid]: id })), 900),
@@ -79,7 +80,7 @@ function Inbox() {
       setTimeout(() => {
         setTyping(null);
         const reply = AUTO_REPLIES[Math.floor(Math.random() * AUTO_REPLIES.length)];
-        updateConversations(cs => cs.map(c => (c.id === cid
+        updateConversations(role, cs => cs.map(c => (c.id === cid
           ? { ...c, messages: [...c.messages, { id: `r${Date.now()}`, from: "them", text: reply, at: Date.now() }], unread: c.id === activeIdRef.current ? 0 : c.unread + 1 }
           : c)));
       }, 3200),
@@ -121,7 +122,7 @@ function Inbox() {
                   <Avatar c={c} inverted={on} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[15px] font-semibold">{c.deal.designer}</span>
+                      <span className="truncate text-[15px] font-semibold">{c.with.name}</span>
                       <span className={`shrink-0 text-[12px] tabular-nums ${on ? "text-paper/60" : "text-muted"}`}>{clock(new Date(m.at), lang)}</span>
                     </span>
                     <span className={`block truncate text-[12px] ${on ? "text-paper/60" : "text-muted"}`}>{c.deal.project[lang]}</span>
@@ -146,7 +147,7 @@ function Inbox() {
             <header className="flex items-center gap-3 border-b rule px-6 py-4">
               <Avatar c={active} size={40} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[16px] font-semibold">{active.deal.designer}</div>
+                <div className="truncate text-[16px] font-semibold">{active.with.name}</div>
                 <div className={`text-[12px] ${typing === active.id ? "text-accent" : "text-muted"}`}>
                   {typing === active.id ? t.messages.typing : active.online ? t.messages.online : t.messages.lastSeen(clock(new Date(Date.now() - active.lastSeenMin * 60_000), lang))}
                 </div>
@@ -228,7 +229,10 @@ function Inbox() {
                 <span className="text-muted">{t.messages.escrow}:</span>
                 <span className="font-medium">{t.messages.status[active.deal.status]}</span>
               </div>
-              {active.deal.status === "awaiting" && (
+              {active.deal.status === "awaiting" && role === "Designer" && (
+                <p className="mt-5 rounded-[14px] bg-amber-50 px-4 py-3 text-[13px] text-amber-900">{t.messages.waitClient}</p>
+              )}
+              {active.deal.status === "awaiting" && role === "Client" && (
                 <Link href={`/payment?deal=${active.deal.id}`}
                   className="mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-medium text-paper transition-[background-color,transform] duration-200 hover:bg-[#26262c] active:scale-[0.97]">
                   <CreditCard size={18} strokeWidth={1.75} aria-hidden />{t.messages.pay}
@@ -246,5 +250,10 @@ function Inbox() {
 }
 
 export default function MessagesPage() {
-  return <Suspense><Inbox /></Suspense>;
+  const t = useT();
+  return (
+    <RoleGate allow={["Client", "Designer"] as const} deniedText={t.common.onlyMessages}>
+      {role => <Suspense><Inbox role={role} /></Suspense>}
+    </RoleGate>
+  );
 }

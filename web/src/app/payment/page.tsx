@@ -7,6 +7,7 @@ import { ArrowLeft, BadgeCheck, CreditCard, Info, Lock, MessagesSquare, Rocket, 
 import type { LucideIcon } from "lucide-react";
 import { money, useLang, useT } from "@/lib/i18n";
 import { commissionPct, DEALS, MOCK_BALANCE, SERVICES } from "@/lib/mock";
+import { RoleGate } from "@/components/role-gate";
 
 type Item = "escrow" | "top" | "pro" | "boost";
 type Method = "card" | "payme" | "click" | "balance";
@@ -14,6 +15,9 @@ type Phase = "form" | "processing" | "done";
 
 const ITEM_ICON: Record<Item, LucideIcon> = { escrow: ShieldCheck, top: Zap, pro: Star, boost: Rocket };
 const METHOD_ICON: Record<Method, LucideIcon> = { card: CreditCard, payme: Smartphone, click: Smartphone, balance: Wallet };
+/** A brand pays for deals and order promotion; a designer pays only for PRO and profile Boost. */
+const ITEMS = { Client: ["escrow", "top"], Designer: ["pro", "boost"] } as const satisfies Record<string, readonly Item[]>;
+type PayRole = keyof typeof ITEMS;
 const METHOD_FEE: Record<Method, number> = { card: 0.01, payme: 0, click: 0, balance: 0 };
 
 const fmtCard = (v: string) => v.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 ");
@@ -41,12 +45,14 @@ function Option({ selected, onSelect, icon: Icon, title, note, right, name, valu
   );
 }
 
-function Checkout() {
+function Checkout({ role }: { role: PayRole }) {
   const t = useT();
   const { lang } = useLang();
   const params = useSearchParams();
   const initialDeal = DEALS.find(d => d.id === params.get("deal") && d.status === "awaiting") ?? DEALS.find(d => d.status === "awaiting")!;
-  const [item, setItem] = useState<Item>((params.get("item") as Item) || "escrow");
+  const items: readonly Item[] = ITEMS[role];
+  const asked = params.get("item") as Item | null;
+  const [item, setItem] = useState<Item>(asked && items.includes(asked) ? asked : items[0]);
   const [dealId, setDealId] = useState(initialDeal.id);
   const [method, setMethod] = useState<Method>("card");
   const [card, setCard] = useState("8600 1234 5678 9012");
@@ -128,13 +134,13 @@ function Checkout() {
         <Link href="/messages" className="inline-flex h-10 items-center gap-2 rounded-full pr-4 text-[14px] text-ink-soft transition-colors hover:text-ink">
           <ArrowLeft size={17} aria-hidden />{t.nav.messages}
         </Link>
-        <h1 className="display mt-4 text-[56px]">{t.payment.title}</h1>
-        <p className="mt-3 max-w-[52ch] text-[16px] leading-relaxed text-ink-soft">{t.payment.lead}</p>
+        <h1 className="display mt-4 text-[56px]">{role === "Designer" ? t.payment.titlePro : t.payment.title}</h1>
+        <p className="mt-3 max-w-[52ch] text-[16px] leading-relaxed text-ink-soft">{role === "Designer" ? t.payment.leadPro : t.payment.lead}</p>
 
         <fieldset className="mt-10" disabled={busy}>
           <legend className="mb-4 text-[18px] font-semibold">{t.payment.what}</legend>
           <div className="grid grid-cols-2 gap-3">
-            {(["escrow", "top", "pro", "boost"] as Item[]).map(k => (
+            {items.map(k => (
               <Option key={k} name="item" value={k} selected={item === k} onSelect={() => setItem(k)} icon={ITEM_ICON[k]}
                 title={t.payment.items[k][0]} note={t.payment.items[k][1]} />
             ))}
@@ -222,5 +228,10 @@ function Checkout() {
 }
 
 export default function PaymentPage() {
-  return <Suspense><Checkout /></Suspense>;
+  const t = useT();
+  return (
+    <RoleGate allow={["Client", "Designer"] as const} deniedText={t.common.onlyPayment}>
+      {role => <Suspense><Checkout role={role} /></Suspense>}
+    </RoleGate>
+  );
 }

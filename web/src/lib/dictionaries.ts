@@ -5,10 +5,12 @@ const uz = {
     projects: "Loyihalar", messages: "Xabarlar", payment: "To'lov", order: "Buyurtma berish", cabinet: "Kabinet",
     login: "Kirish", logout: "Chiqish", language: "Til", menu: "Asosiy menyu", home: "Bosh sahifa",
     roles: { Client: "Buyurtmachi", Designer: "Dizayner", Admin: "Admin" },
+    pro: "PRO",
   },
   common: {
     retry: "Qayta urinish", close: "Yopish", loadFailed: "Ma'lumotni yuklab bo'lmadi",
     offline: "Server bilan aloqa yo'q. Backend ishga tushirilganini tekshiring.", verified: "Tasdiqlangan", new: "yangi",
+    onlyMessages: "Xabarlar brendlar va dizaynerlar uchun.", onlyPayment: "To'lov brendlar uchun, dizaynerlar uchun esa PRO-akkaunt.", toHome: "Bosh sahifaga",
   },
   footer: { credits: "Rasmlar mualliflari", tagline: "Toshkent · kafolatli moda frilans · 2026" },
   work: { eskiz: "Eskiz", lekala: "Lekala", gradatsiya: "Gradatsiya", "tech-pack": "Tech pack", "3d-model": "3D model", "namuna-tikish": "Namuna tikish", "texnologik-karta": "Texnologik karta", "tayyor-mahsulot": "Tayyor mahsulot" } as Record<string, string>,
@@ -72,9 +74,10 @@ const uz = {
     blocked: "Xabar yuborilmadi: telefon, karta yoki tashqi havola yozish mumkin emas. Barcha kelishuvlar shu chatda qoladi.",
     deal: "Bitim", escrow: "Escrow holati", pay: "To'lash", openProject: "Loyihani ko'rish", files: "Fayllar",
     status: { funded: "Mablag' muzlatilgan", awaiting: "To'lov kutilmoqda", submitted: "Ish topshirildi" } as Record<string, string>,
-    seen: "O'qildi", sent: "Yuborildi", conversations: "Suhbatlar", noSelection: "Suhbatni tanlang",
+    waitClient: "Brend to'lovi kutilmoqda", seen: "O'qildi", sent: "Yuborildi", conversations: "Suhbatlar", noSelection: "Suhbatni tanlang",
   },
   payment: {
+    titlePro: "PRO va reklama", leadPro: "PRO-akkaunt: 5% komissiya, cheksiz ariza va arizalaringiz tepada. Boost: profilingiz 7 kun katalogda birinchi.",
     title: "To'lov", lead: "Escrow orqali to'lang: pul platformada muzlatiladi va siz ishni tasdiqlagandagina dizaynerga o'tadi.",
     sandbox: "Demo (sandbox): haqiqiy pul yechilmaydi.", what: "Nima uchun to'laysiz", method: "To'lov usuli",
     items: {
@@ -103,10 +106,12 @@ const ru: Dict = {
     projects: "Проекты", messages: "Сообщения", payment: "Оплата", order: "Сделать заказ", cabinet: "Кабинет",
     login: "Войти", logout: "Выйти", language: "Язык", menu: "Главное меню", home: "Главная",
     roles: { Client: "Заказчик", Designer: "Дизайнер", Admin: "Админ" },
+    pro: "PRO",
   },
   common: {
     retry: "Повторить", close: "Закрыть", loadFailed: "Не удалось загрузить данные",
     offline: "Нет связи с сервером. Проверьте, что бэкенд запущен.", verified: "Подтверждено", new: "новый",
+    onlyMessages: "Сообщения доступны брендам и дизайнерам.", onlyPayment: "Оплата — для брендов, для дизайнеров — PRO-аккаунт.", toHome: "На главную",
   },
   footer: { credits: "Авторы изображений", tagline: "Ташкент · фриланс в моде с гарантией · 2026" },
   work: { eskiz: "Эскиз", lekala: "Лекала", gradatsiya: "Градация", "tech-pack": "Тех. пакет", "3d-model": "3D-модель", "namuna-tikish": "Пошив образца", "texnologik-karta": "Технологическая карта", "tayyor-mahsulot": "Готовое изделие" },
@@ -170,9 +175,10 @@ const ru: Dict = {
     blocked: "Сообщение не отправлено: нельзя указывать телефон, карту или внешние ссылки. Все договорённости остаются в этом чате.",
     deal: "Сделка", escrow: "Статус эскроу", pay: "Оплатить", openProject: "Открыть проект", files: "Файлы",
     status: { funded: "Средства заморожены", awaiting: "Ожидает оплаты", submitted: "Работа сдана" },
-    seen: "Прочитано", sent: "Отправлено", conversations: "Чаты", noSelection: "Выберите чат",
+    waitClient: "Ждём оплату от бренда", seen: "Прочитано", sent: "Отправлено", conversations: "Чаты", noSelection: "Выберите чат",
   },
   payment: {
+    titlePro: "PRO и продвижение", leadPro: "PRO-аккаунт: комиссия 5%, заявки без лимита и вверху списка. Буст: 7 дней первым в каталоге.",
     title: "Оплата", lead: "Платите через эскроу: деньги замораживаются на платформе и переходят дизайнеру только после вашего подтверждения.",
     sandbox: "Демо (sandbox): реальные деньги не списываются.", what: "За что вы платите", method: "Способ оплаты",
     items: {
@@ -199,10 +205,12 @@ const en: Dict = {
     projects: "Projects", messages: "Messages", payment: "Payment", order: "Place an order", cabinet: "Dashboard",
     login: "Sign in", logout: "Sign out", language: "Language", menu: "Main menu", home: "Home",
     roles: { Client: "Client", Designer: "Designer", Admin: "Admin" },
+    pro: "PRO",
   },
   common: {
     retry: "Try again", close: "Close", loadFailed: "Couldn't load the data",
     offline: "No connection to the server. Check that the backend is running.", verified: "Verified", new: "new",
+    onlyMessages: "Messages are for brands and designers.", onlyPayment: "Payment is for brands; designers get the PRO account.", toHome: "Go home",
   },
   footer: { credits: "Image credits", tagline: "Tashkent · guaranteed fashion freelancing · 2026" },
   work: { eskiz: "Sketch", lekala: "Pattern", gradatsiya: "Grading", "tech-pack": "Tech pack", "3d-model": "3D model", "namuna-tikish": "Sample sewing", "texnologik-karta": "Spec sheet", "tayyor-mahsulot": "Finished garment" },
@@ -266,9 +274,10 @@ const en: Dict = {
     blocked: "Not sent: phone numbers, card numbers and outside links aren't allowed. All agreements stay in this chat.",
     deal: "Deal", escrow: "Escrow status", pay: "Pay", openProject: "View project", files: "Files",
     status: { funded: "Funds held", awaiting: "Awaiting payment", submitted: "Work delivered" },
-    seen: "Seen", sent: "Sent", conversations: "Conversations", noSelection: "Choose a conversation",
+    waitClient: "Waiting for the brand to pay", seen: "Seen", sent: "Sent", conversations: "Conversations", noSelection: "Choose a conversation",
   },
   payment: {
+    titlePro: "PRO and promotion", leadPro: "PRO account: 5% commission, unlimited proposals shown first. Boost: 7 days at the top of the catalogue.",
     title: "Payment", lead: "Pay through escrow: the money is held by the platform and reaches the designer only when you approve the work.",
     sandbox: "Demo (sandbox): no real money is charged.", what: "What you're paying for", method: "Payment method",
     items: {

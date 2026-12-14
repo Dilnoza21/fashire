@@ -5,22 +5,22 @@ import type { Lang } from "./i18n";
 type L = Record<Lang, string>;
 
 export interface MockDeal {
-  id: string; designer: string; initials: string; pro: boolean; city: string;
+  id: string; designer: string; initials: string; pro: boolean; city: string; brand: string; brandInitials: string;
   project: L; amount: number; status: "awaiting" | "funded" | "submitted"; image: string;
 }
 
 export interface MockMessage { id: string; from: "me" | "them"; text: L | string; at: number; attachment?: { name: string; image: string } }
 
-export interface MockConversation { id: string; deal: MockDeal; online: boolean; lastSeenMin: number; unread: number; messages: MockMessage[] }
+export interface MockConversation { id: string; deal: MockDeal; with: { name: string; initials: string }; online: boolean; lastSeenMin: number; unread: number; messages: MockMessage[] }
 
 export const DEALS: MockDeal[] = [
-  { id: "d1", designer: "Nodira Yusupova", initials: "NY", pro: false, city: "Toshkent", amount: 4_500_000, status: "awaiting", image: "/images/cat-lekala.jpg",
+  { id: "d1", brand: "\"Ipak Yo'li\" tikuv fabrikasi", brandInitials: "IY", designer: "Nodira Yusupova", initials: "NY", pro: false, city: "Toshkent", amount: 4_500_000, status: "awaiting", image: "/images/cat-lekala.jpg",
     project: { uz: "Ayollar kuzgi paltosi: lekala va gradatsiya", ru: "Женское осеннее пальто: лекала и градация", en: "Women's autumn coat: pattern and grading" } },
-  { id: "d2", designer: "Gulnora Saidova", initials: "GS", pro: true, city: "Samarqand", amount: 3_200_000, status: "funded", image: "/images/plate-dress.jpg",
+  { id: "d2", brand: "Oq Saroy Bridal", brandInitials: "OS", designer: "Gulnora Saidova", initials: "GS", pro: true, city: "Samarqand", amount: 3_200_000, status: "funded", image: "/images/plate-dress.jpg",
     project: { uz: "Kelinlik ko'ylagi eskizlari", ru: "Эскизы свадебного платья", en: "Bridal gown sketches" } },
-  { id: "d3", designer: "Dilfuza Karimova", initials: "DK", pro: false, city: "Buxoro", amount: 2_800_000, status: "submitted", image: "/images/swatches.jpg",
+  { id: "d3", brand: "Bahor Moda", brandInitials: "BM", designer: "Dilfuza Karimova", initials: "DK", pro: false, city: "Buxoro", amount: 2_800_000, status: "submitted", image: "/images/swatches.jpg",
     project: { uz: "Atlas chopon kapsula kolleksiyasi", ru: "Капсула чапанов из атласа", en: "Ikat chapan capsule collection" } },
-  { id: "d4", designer: "Timur Abdullayev", initials: "TA", pro: true, city: "Toshkent", amount: 3_500_000, status: "awaiting", image: "/images/cat-3d.jpg",
+  { id: "d4", brand: "Navro'z Sport", brandInitials: "NS", designer: "Timur Abdullayev", initials: "TA", pro: true, city: "Toshkent", amount: 3_500_000, status: "awaiting", image: "/images/cat-3d.jpg",
     project: { uz: "Bomber kurtka 3D namunasi", ru: "3D-образец куртки-бомбера", en: "Bomber jacket 3D sample" } },
 ];
 
@@ -28,7 +28,7 @@ const min = (m: number) => Date.now() - m * 60_000;
 
 export const commissionPct = (d: MockDeal) => (d.pro ? 5 : 10);
 
-export function initialConversations(): MockConversation[] {
+function baseConversations(): Omit<MockConversation, "with">[] {
   const [d1, d2, d3, d4] = DEALS;
   return [
     { id: "c1", deal: d1, online: true, lastSeenMin: 0, unread: 2, messages: [
@@ -53,6 +53,23 @@ export function initialConversations(): MockConversation[] {
       { id: "m2", from: "them", at: min(2880), text: { uz: "Tushunarli. Kurtka uchun neylon va trikotaj manjet sozlamalarini tayyorlab qo'yaman.", ru: "Понял. Подготовлю настройки нейлона и трикотажных манжет.", en: "Got it. I'll prepare nylon and rib-knit cuff settings." } },
     ] },
   ];
+}
+
+/**
+ * The same four deals seen from either side: a brand talks to designers; a designer talks to brands
+ * (messages flip sides, so "me" is always the person signed in).
+ */
+export function initialConversations(role: "Client" | "Designer"): MockConversation[] {
+  return baseConversations().map(c => role === "Client"
+    ? { ...c, with: { name: c.deal.designer, initials: c.deal.initials } }
+    : flipped({ ...c, with: { name: c.deal.brand, initials: c.deal.brandInitials } }));
+}
+
+function flipped(c: MockConversation): MockConversation {
+  const messages = c.messages.map(m => ({ ...m, from: m.from === "me" ? "them" as const : "me" as const }));
+  let unread = 0;
+  for (let i = messages.length - 1; i >= 0 && messages[i].from === "them"; i--) unread++;
+  return { ...c, messages, unread };
 }
 
 export const AUTO_REPLIES: L[] = [
