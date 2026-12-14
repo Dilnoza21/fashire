@@ -11,7 +11,9 @@
 
 import * as signalR from "@microsoft/signalr";
 
-const BASE = (process.argv[2] ?? process.env.API_URL ?? "http://localhost:5000").replace(/\/$/, "");
+const args = process.argv.slice(2);
+const DEMO_ONLY = args.includes("--demo");
+const BASE = (args.find(a => !a.startsWith("--")) ?? process.env.API_URL ?? "http://localhost:5000").replace(/\/$/, "");
 let passed = 0;
 
 function ok(cond, msg) {
@@ -80,7 +82,71 @@ const PNG = Buffer.from(
   "base64");
 const imageForm = () => { const f = new FormData(); f.append("file", new Blob([PNG], { type: "image/png" }), "final-lekala.png"); return f; };
 
+// ---------------------------------------------------------------------------------------------------------------
+// Hackathon demo (≈60 s on stage): client writes one sentence → AI tech pack → order → AI picks the 3 best designers.
+//   node e2e-smoke.mjs --demo        (only this part)
+// ---------------------------------------------------------------------------------------------------------------
+const DEMO_TEXT = "Ayollar uchun kuzgi palto, oversize siluet, 42–52 o'lchamlar, 50 dona partiya. Lekala va gradatsiya kerak, texnologik karta bilan.";
+const som = n => n == null ? "—" : `${Number(n).toLocaleString("ru-RU").replace(/\u00a0/g, " ")} so'm`;
+const bar = n => "█".repeat(Math.round(n / 10)).padEnd(10, "░");
+
+async function demo() {
+  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+  console.log(" FASHIRE · AI demo: matndan tech pack va eng mos dizaynerlar");
+  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+  const client = await login("Client", "+998900000004");
+  console.log(`1) Buyurtmachi yozadi:\n   "${DEMO_TEXT}"\n`);
+
+  const tz = await call("POST", "/api/orders/generate-tz", { token: client, body: { text: DEMO_TEXT } });
+  const tp = tz.techPack;
+  console.log(`2) AI tech pack qoralamasi (${tz.source}):`);
+  console.log(`   Kiyim:        ${tp.garmentType ?? "—"} · ${tp.targetGroup ?? "—"} · siluet: ${tp.silhouette ?? "—"}`);
+  console.log(`   O'lchamlar:   ${tp.sizeRange ?? "—"} · partiya: ${tp.quantity ?? "—"} dona`);
+  console.log(`   Kerakli ish:  ${tp.requiredWork.join(", ")}`);
+  console.log(`   Murakkablik:  ${tp.complexity} — ${tp.complexityReason}`);
+  console.log(`   Narx taxmini: ${som(tp.estimatedPriceUzsMin)} – ${som(tp.estimatedPriceUzsMax)}`);
+  console.log(`   Aniqlashtirish kerak: ${tp.missingInfo.slice(0, 4).join("; ")}\n`);
+  ok(tp.garmentType && tp.requiredWork.includes("lekala") && tp.sizeRange && tp.quantity === 50, "tech pack: garment, required work, sizes, quantity");
+  ok(tp.missingInfo.length > 0, "AI lists what the designer must clarify instead of inventing it");
+
+  const created = await call("POST", "/api/orders", { token: client, expect: 201, body: {
+    title: "Ayollar kuzgi paltosi: lekala va gradatsiya", rawDescription: DEMO_TEXT,
+    budgetAmount: tp.estimatedPriceUzsMax ?? 4000000, deadlineDays: 14, structuredTz: tz, makeUrgentTop: false } });
+  console.log(`3) Buyurtma yaratildi: ${created.order.title} (${som(created.order.budgetAmount)})\n`);
+
+  const t = performance.now();
+  const matches = await call("GET", `/api/orders/${created.order.id}/matches`, { token: client });
+  console.log(`4) AI eng mos 3 dizaynerni tanladi (${(performance.now() - t).toFixed(0)} ms, ${matches[0]?.source}):`);
+  matches.forEach((m, i) => {
+    console.log(`\n   ${i + 1}. ${m.fullName}${m.isPro ? " ★PRO" : ""}   ${bar(m.matchScore)} ${m.matchScore}/100`);
+    console.log(`      ${m.reason}`);
+    console.log(`      Mos ko'nikmalar: ${m.matchedSkills.join(", ")} · ${m.topWorkImageUrls.length} ta ish rasmi`);
+  });
+  console.log("");
+  ok(matches.length === 3 && matches.every(m => m.reason && m.matchScore > 0), "3 matches with score and reason");
+  if (matches[0].source === "keyword-fallback")
+    ok(matches[0].fullName === "Nodira Yusupova", "outerwear pattern maker (Nodira Yusupova) is #1 for the coat order");
+  else
+    ok(matches.some(m => m.fullName === "Nodira Yusupova"), "outerwear pattern maker (Nodira Yusupova) is in the AI top 3");
+  await call("GET", `/api/orders/${created.order.id}/matches`, { token: await login("Designer", "+998900000002"), expect: 403 });
+  ok(true, "matches are visible only to the order owner and admins");
+
+  const profile = await call("GET", `/api/designers/${matches[0].designerId}`);
+  console.log(`5) ${profile.fullName} uslub xulosasi: ${profile.style.topStyleKeywords.join(", ")} | ` +
+    `kiyimlar: ${profile.style.topGarmentTypes.join(", ")} | texnikalar: ${profile.style.topTechniques.join(", ")}\n`);
+  ok(profile.style.analyzedWorks > 0 && profile.style.topGarmentTypes.length > 0, "designer profile has an AI style summary");
+  return { client, profile };
+}
+
+if (DEMO_ONLY) {
+  await demo();
+  console.log(`Demo OK (${passed} checks) ✔`);
+  process.exit(0);
+}
+
 console.log(`Fashire E2E smoke test → ${BASE}\n`);
+console.log("0. Hackathon demo: AI tech pack → order → AI designer matching");
+const demoResult = await demo();
 
 console.log("1. Auth (demo login + OTP)");
 const rnd = String(Math.floor(1000000 + Math.random() * 8999999));
@@ -178,6 +244,7 @@ ok(submitted.status === "Submitted" && submitted.previewStatus === "Processing",
 await clientHub.next(e => e.name === "ContractUpdated" && e.payload.contractId === contract.id && e.payload.previewStatus === "Ready", "preview Ready", 30000);
 const ready = await call("GET", `/api/contracts/${contract.id}`, { token: client });
 ok(ready.previewStatus === "Ready" && ready.watermarkedPreviewUrl && ready.autoReleaseAt, "Hangfire job built the watermarked preview; auto-release clock started");
+ok(ready.originalityWarning === null, "original work: no originality warning");
 const previewRes = await fetch(ready.watermarkedPreviewUrl);
 ok(previewRes.ok && previewRes.headers.get("content-type")?.includes("image/jpeg"), "watermarked preview is publicly readable (MinIO)");
 await call("GET", `/api/contracts/${contract.id}/deliverable`, { token: client, expect: 403 });
@@ -210,12 +277,21 @@ const p2 = await call("POST", `/api/orders/${order2.id}/proposals`, { token: des
   body: { proposedPrice: 500000, proposedDays: 5, coverLetter: "Eskizlarni 5 kunda tayyorlayman." } });
 const c2 = await call("POST", `/api/proposals/${p2.id}/accept`, { token: client, expect: 201 });
 await call("POST", `/api/contracts/${c2.id}/fund`, { token: client, body: { provider: "click" } });
-await call("POST", `/api/contracts/${c2.id}/submit`, { token: designer, form: imageForm() });
+// The designer "delivers" a copy of another designer's portfolio work → perceptual hash flags it (does not block).
+const copied = demoResult.profile.portfolio.find(p => p.imageUrl);
+const copyBytes = Buffer.from(await (await fetch(copied.imageUrl)).arrayBuffer());
+const copyForm = new FormData(); copyForm.append("file", new Blob([copyBytes], { type: "image/png" }), "mening-ishim.png");
+await call("POST", `/api/contracts/${c2.id}/submit`, { token: designer, form: copyForm });
+await clientHub.next(e => e.name === "ContractUpdated" && e.payload.contractId === c2.id && e.payload.previewStatus === "Ready", "c2 preview Ready", 30000);
+const c2Ready = await call("GET", `/api/contracts/${c2.id}`, { token: client });
+ok(c2Ready.originalityWarning?.similarWorkId === copied.id && c2Ready.originalityWarning.similarityPercent >= 84,
+  `originality warning: ${c2Ready.originalityWarning?.similarityPercent}% similar to "${c2Ready.originalityWarning?.similarWorkTitle}"`);
 const dispute = await call("POST", `/api/contracts/${c2.id}/dispute`, { token: client, expect: 201,
   body: { reason: "Eskizlar TZ ga mos emas, ranglar boshqa." } });
 ok(dispute.status === "Open", "dispute opened");
 const details = await call("GET", `/api/admin/disputes/${dispute.id}`, { token: admin });
 ok(details.contract.status === "Disputed" && details.originalFile?.url, "admin sees contract, chat and original file");
+ok(details.contract.originalityWarning?.similarityPercent >= 84, "admin dispute panel shows the originality warning");
 const resolved = await call("POST", `/api/admin/disputes/${dispute.id}/resolve`, { token: admin, body: { decision: "client", adminNote: "TZ bajarilmagan" } });
 ok(resolved.status === "Refunded", "escrow refunded to client");
 

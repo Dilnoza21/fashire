@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Identity\Fashire.Modules.Identity.csproj" />
     <ProjectReference Include="..\AiAssistant\Fashire.Modules.AiAssistant.csproj" />
     <ProjectReference Include="..\Billing\Fashire.Modules.Billing.csproj" />
+    <ProjectReference Include="..\Portfolio\Fashire.Modules.Portfolio.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

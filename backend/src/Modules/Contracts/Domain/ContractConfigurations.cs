@@ -14,6 +14,7 @@ internal sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.WatermarkedPreviewUrl).HasMaxLength(1000);
         b.Property(x => x.PreviewStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.OriginalityWarningJson).HasColumnType("jsonb");
         b.Property(x => x.WatermarkedPreviewKey).HasMaxLength(500);
         b.Property(x => x.OriginalDeliverableUrl).HasMaxLength(500);
         b.Property(x => x.DeliverableFileName).HasMaxLength(255);

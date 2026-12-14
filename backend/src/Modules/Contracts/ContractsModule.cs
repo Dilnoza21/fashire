@@ -9,6 +9,7 @@ public static class ContractsModule
     {
         services.AddSingleton<WatermarkService>();
         services.AddScoped<ContractService>();
+        services.AddScoped<OriginalityChecker>();
         return services;
     }
 }

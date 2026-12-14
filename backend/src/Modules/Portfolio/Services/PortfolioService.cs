@@ -1,3 +1,5 @@
+using Fashire.Modules.Portfolio.Imaging;
+using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
 using Fashire.Shared.Jobs;
@@ -9,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fashire.Modules.Portfolio.Services;
 
 public sealed record PortfolioItemDto(Guid Id, Guid DesignerId, string Title, string Description, string ImageUrl,
-    IReadOnlyList<string> AiTags, string AiStatus, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt);
+    IReadOnlyList<string> AiTags, string AiStatus, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt, StyleProfile? Style);
 
 public sealed record UploadFile(Stream Content, string FileName, string ContentType, long Length);
 
@@ -28,10 +30,12 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IJobSch
         using var ms = new MemoryStream();
         await file.Content.CopyToAsync(ms, ct);
         var bytes = ms.ToArray();
+        var hash = await ImageHashService.TryComputeAsync(bytes, ct);
 
         var item = new PortfolioItem
         {
             DesignerId = designerId, Title = title.Trim(), Description = description?.Trim() ?? "", AiStatus = AiTaggingStatus.Pending,
+            PerceptualHash = hash is null ? null : ImageHashService.ToStored(hash.Value),
         };
         var ext = Path.GetExtension(file.FileName) is { Length: > 0 and <= 5 } e ? e.ToLowerInvariant() : ".jpg";
         item.ImageKey = $"portfolio/{designerId:N}/{item.Id:N}{ext}";
@@ -62,5 +66,6 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IJobSch
     }
 
     public static PortfolioItemDto ToDto(PortfolioItem p) =>
-        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.AiStatus.ToString(), p.IsVerifiedWork, p.SourceContractId, p.CreatedAt);
+        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.AiStatus.ToString(), p.IsVerifiedWork, p.SourceContractId, p.CreatedAt,
+            p.GetStyle());
 }

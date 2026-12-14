@@ -1,5 +1,6 @@
 using Fashire.Host.Api.Infrastructure;
 using Fashire.Modules.Contracts.Services;
+using Fashire.Modules.Jobs.Matching;
 using Fashire.Modules.Jobs.Services;
 using Fashire.Shared.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -11,10 +12,11 @@ namespace Fashire.Host.Api.Controllers;
 [Route("api/orders")]
 [Authorize]
 [Tags("3. Orders & Proposals")]
-public sealed class OrdersController(OrderService orders, ProposalService proposals, ICurrentUser me) : ControllerBase
+public sealed class OrdersController(OrderService orders, ProposalService proposals, DesignerMatchingService matching, ICurrentUser me) : ControllerBase
 {
-    /// <summary>AI: turns free text into a structured TZ (deliverables, files, budget, deadline, tags, open questions).</summary>
-    [HttpPost("generate-tz"), Authorize(Roles = Roles.Client)]
+    /// <summary>AI: free text (+ optional base64 reference image) → structured TZ with a fashion tech pack draft
+    /// (garment, silhouette, fabrics, sizes, quantity, construction details, required work, complexity, price estimate, missing info).</summary>
+    [HttpPost("generate-tz"), Authorize(Roles = Roles.Client), RequestSizeLimit(8 * 1024 * 1024)]
     public async Task<ActionResult> GenerateTz(GenerateTzRequest req, CancellationToken ct) => (await orders.GenerateTzAsync(req, ct)).ToActionResult();
 
     /// <summary>Creates an order. makeUrgentTop=true pins it as SHOSHILINCH: 29 000 so'm / 7 days or 58 000 / 14 days (topDurationDays).</summary>
@@ -30,6 +32,14 @@ public sealed class OrdersController(OrderService orders, ProposalService propos
 
     [HttpGet("my"), Authorize(Roles = Roles.Client)]
     public Task<List<OrderDto>> Mine(CancellationToken ct) => orders.GetClientOrdersAsync(me.Id, ct);
+
+    /// <summary>
+    /// AI designer matching: the 3 designers best suited to this order, with a 0–100 score, an Uzbek reason, matched skills and up to
+    /// 3 most relevant work images. Deterministic portfolio prefilter (top 10) + AI re-ranking (keyword fallback without an API key).
+    /// </summary>
+    [HttpGet("{id:guid}/matches"), Authorize(Roles = Roles.Client + "," + Roles.Admin)]
+    public async Task<ActionResult> Matches(Guid id, CancellationToken ct) =>
+        (await matching.GetMatchesAsync(id, me.Id, me.IsAdmin, ct)).ToActionResult();
 
     [HttpGet("{id:guid}"), AllowAnonymous]
     public async Task<ActionResult> Get(Guid id, CancellationToken ct) =>

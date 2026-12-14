@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fashire.Modules.Portfolio.Imaging;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Drawing.Processing;
@@ -24,21 +25,8 @@ public sealed class WatermarkService
     private const int MaxPreviewSide = 1200;
     private static readonly FontFamily? Family = ResolveFontFamily();
 
-    /// <summary>
-    /// Uploaded files are untrusted. Hardening against the open ImageSharp 3.1.x advisories (3.2+ needs a license key):
-    ///  - only JPEG/PNG/WebP/GIF/BMP are decoded; TIFF is never decoded (GHSA-jjfr-hcj7-qf5w, GHSA-v76p-62qx-wwq2, GHSA-wmxv-xphr-5c9g)
-    ///    and never encoded (GHSA-j9gm-c75j-xc9q);
-    ///  - metadata is skipped, so embedded ICC profiles are never parsed (GHSA-gwg2-r3hj-4w44); this also strips EXIF/GPS;
-    ///  - HistogramEqualization (GHSA-j3p4-wp97-rph4) is not used anywhere.
-    /// Anything else becomes the placeholder card. Only the first frame is decoded.
-    /// </summary>
-    internal static readonly DecoderOptions SafeDecoder = new()
-    {
-        Configuration = new Configuration(new JpegConfigurationModule(), new PngConfigurationModule(), new WebpConfigurationModule(),
-            new GifConfigurationModule(), new BmpConfigurationModule()),
-        MaxFrames = 1,
-        SkipMetadata = true,
-    };
+    /// <summary>Hardened decoder shared with perceptual hashing; see <see cref="SafeImageDecoding"/>.</summary>
+    internal static DecoderOptions SafeDecoder => SafeImageDecoding.Options;
 
     public static bool IsImage(string contentType) => contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
                                                        && !contentType.Contains("svg", StringComparison.OrdinalIgnoreCase);

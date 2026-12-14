@@ -1,3 +1,4 @@
+using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
 using Fashire.Shared.Results;
@@ -11,7 +12,14 @@ public sealed record DesignerCardDto(Guid Id, string FullName, string Specializa
 
 public sealed record DesignerPublicProfileDto(Guid Id, string FullName, string Specialization, string City, string Bio, bool IsPro,
     bool IsPromoted, int CompletedOrdersCount, int SkillScore, decimal Rating, int RatingCount, IReadOnlyList<SkillDto> Skills,
-    IReadOnlyList<PortfolioItemDto> Portfolio);
+    IReadOnlyList<PortfolioItemDto> Portfolio, StyleSummaryDto Style);
+
+/// <summary>
+/// Designer style summary aggregated from every analysed portfolio work (verified works weigh 2×):
+/// most frequent style keywords, garment types, techniques and work types.
+/// </summary>
+public sealed record StyleSummaryDto(IReadOnlyList<string> TopStyleKeywords, IReadOnlyList<string> TopGarmentTypes,
+    IReadOnlyList<string> TopTechniques, IReadOnlyList<string> TopWorkTypes, int AnalyzedWorks, int VerifiedWorks);
 
 /// <summary>Skill rating derived from portfolio tags: verified works weigh 3×, self-uploaded works 1×.</summary>
 public sealed record SkillDto(string Tag, int Score, int VerifiedCount);
@@ -67,7 +75,8 @@ public sealed class DesignerCatalogService(DbContext db)
             .OrderByDescending(i => i.IsVerifiedWork).ThenByDescending(i => i.CreatedAt).ToListAsync(ct);
         var now = DateTime.UtcNow;
         return new DesignerPublicProfileDto(p.UserId, p.User.FullName, p.Specialization, p.City, p.Bio, p.IsProActive(now), p.IsPromotedActive(now),
-            p.CompletedOrdersCount, p.SkillScore, p.Rating, p.RatingCount, BuildSkills(works), works.Select(PortfolioService.ToDto).ToList());
+            p.CompletedOrdersCount, p.SkillScore, p.Rating, p.RatingCount, BuildSkills(works), works.Select(PortfolioService.ToDto).ToList(),
+            BuildStyleSummary(works));
     }
 
     public async Task<Result> UpdateMyProfileAsync(Guid designerId, UpdateDesignerProfileRequest req, CancellationToken ct)
@@ -80,6 +89,28 @@ public sealed class DesignerCatalogService(DbContext db)
         if (req.Bio is not null) p.Bio = req.Bio.Trim();
         await db.SaveChangesAsync(ct);
         return Result.Success();
+    }
+
+    public const int VerifiedStyleWeight = 2;
+
+    public static StyleSummaryDto BuildStyleSummary(IEnumerable<PortfolioItem> works)
+    {
+        var styled = works.Select(w => (Style: w.GetStyle(), w.IsVerifiedWork)).Where(x => x.Style is not null).ToList();
+
+        List<string> Top(Func<StyleProfile, IEnumerable<string?>> pick, int take) =>
+            styled.SelectMany(x => pick(x.Style!).Where(v => !string.IsNullOrWhiteSpace(v))
+                    .Select(v => (Value: v!.Trim().ToLowerInvariant(), Weight: x.IsVerifiedWork ? VerifiedStyleWeight : 1)))
+                .GroupBy(v => v.Value)
+                .Select(g => (g.Key, Weight: g.Sum(v => v.Weight)))
+                .OrderByDescending(g => g.Weight).ThenBy(g => g.Key)
+                .Take(take).Select(g => g.Key).ToList();
+
+        return new StyleSummaryDto(
+            Top(s => s.StyleKeywords, 6),
+            Top(s => [s.GarmentType], 4),
+            Top(s => s.Techniques, 6),
+            Top(s => [s.WorkType], 3),
+            styled.Count, styled.Count(x => x.IsVerifiedWork));
     }
 
     public static List<SkillDto> BuildSkills(IEnumerable<PortfolioItem> works) =>

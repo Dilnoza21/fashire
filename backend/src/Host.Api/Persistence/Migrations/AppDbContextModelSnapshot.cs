@@ -179,6 +179,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<long?>("DeliverableHash")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("DesignerId")
                         .HasColumnType("uuid");
 
@@ -195,6 +198,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<string>("OriginalDeliverableUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OriginalityWarningJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("PreviewStatus")
                         .IsRequired()
@@ -569,8 +575,14 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<bool>("IsVerifiedWork")
                         .HasColumnType("boolean");
 
+                    b.Property<long?>("PerceptualHash")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid?>("SourceContractId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("StyleProfileJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Title")
                         .IsRequired()

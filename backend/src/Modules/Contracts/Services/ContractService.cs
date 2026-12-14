@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Fashire.Modules.Billing.Commission;
 using Fashire.Modules.Billing.Services;
 using Fashire.Modules.Contracts.Domain;
@@ -29,13 +30,22 @@ public sealed record ContractDto(Guid Id, Guid OrderId, string OrderTitle, Guid 
     Guid DesignerId, string DesignerName, decimal TotalAmount, decimal CommissionPercent, decimal CommissionAmount,
     decimal DesignerNetAmount, string Status, string PreviewStatus, string? WatermarkedPreviewUrl, bool HasDeliverable, string? DeliverableFileName,
     DateTime? FundedAt, DateTime? SubmittedAt, DateTime? AutoReleaseAt, DateTime? ApprovedAt, DateTime CreatedAt, DisputeDto? Dispute,
-    int? ClientRating);
+    int? ClientRating, OriginalityWarningDto? OriginalityWarning);
+
+/// <summary>
+/// "Possible copy" warning: the delivered image is perceptually close (Hamming distance ≤ 10 of 64 bits) to a work of another
+/// designer on the platform. SimilarWorkType: "portfolio" | "contract". Shown to the client and in the admin dispute panel; never blocks.
+/// </summary>
+public sealed record OriginalityWarningDto(Guid SimilarWorkId, string SimilarWorkType, Guid SimilarDesignerId, string? SimilarWorkTitle,
+    string? SimilarWorkImageUrl, int SimilarityPercent, int HammingDistance, string Message, DateTime CheckedAt);
 
 public sealed record DeliverableLinkDto(string Url, string FileName, DateTime ExpiresAt);
 
 public sealed class ContractService(DbContext db, BillingService billing, CommissionCalculator commission, IFileStorage storage,
     WatermarkService watermark, IPublisher publisher, IJobScheduler jobs, IRealtimeNotifier realtime, ILogger<ContractService> logger)
 {
+    internal static readonly JsonSerializerOptions WarningJson = new(JsonSerializerDefaults.Web);
+
     public const long MaxDeliverableBytes = 50 * 1024 * 1024;
     private static readonly TimeSpan DownloadLinkTtl = TimeSpan.FromMinutes(15);
 
@@ -137,7 +147,7 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         var portfolioImage = await CreateVerifiedThumbnailAsync(c, ct) ?? c.WatermarkedPreviewUrl;
 
         await publisher.Publish(new ContractApprovedEvent(c.Id, c.OrderId, c.ClientId, c.DesignerId, c.TotalAmount,
-            c.CommissionPercent, c.CommissionAmount, c.DesignerNetAmount, order.Title, portfolioImage, order.Tags), ct);
+            c.CommissionPercent, c.CommissionAmount, c.DesignerNetAmount, order.Title, portfolioImage, order.Tags, c.DeliverableHash), ct);
         return Result.Success();
     }
 
@@ -312,7 +322,8 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
             names.GetValueOrDefault(c.ClientId, ""), c.DesignerId, names.GetValueOrDefault(c.DesignerId, ""), c.TotalAmount,
             c.CommissionPercent, c.CommissionAmount, c.DesignerNetAmount, c.Status.ToString(), c.PreviewStatus.ToString(), c.WatermarkedPreviewUrl,
             c.OriginalDeliverableUrl is not null, c.DeliverableFileName, c.FundedAt, c.SubmittedAt, c.AutoReleaseAt, c.ApprovedAt,
-            c.CreatedAt, disputes.GetValueOrDefault(c.Id), ratings.TryGetValue(c.Id, out var rt) ? rt : null)).ToList();
+            c.CreatedAt, disputes.GetValueOrDefault(c.Id), ratings.TryGetValue(c.Id, out var rt) ? rt : null,
+            c.OriginalityWarningJson is null ? null : JsonSerializer.Deserialize<OriginalityWarningDto>(c.OriginalityWarningJson, WarningJson))).ToList();
     }
 
     private async Task<List<DisputeDto>> MapDisputesAsync(IQueryable<Dispute> q, CancellationToken ct)

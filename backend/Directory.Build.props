@@ -11,7 +11,7 @@
   </ItemGroup>
   <!--
     SixLabors.ImageSharp 3.1.12 advisories. The fix (3.2+) requires a Six Labors license key at build time, which is an owner decision,
-    so we stay on 3.1.12 and avoid every vulnerable code path instead (see WatermarkService.SafeDecoder):
+    so we stay on 3.1.12 and avoid every vulnerable code path instead (see Portfolio/Imaging/SafeImageDecoding.cs):
     TIFF is never decoded or encoded, metadata/ICC profiles are skipped, HistogramEqualization is unused.
     Covered by WatermarkDecoderHardeningTests. Remove these lines when the package is upgraded.
   -->
