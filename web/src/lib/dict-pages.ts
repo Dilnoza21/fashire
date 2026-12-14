@@ -1,6 +1,27 @@
 /** Copy for the deal-flow screens in Uzbek (Latin), Russian and English. Data from the API is shown as the server sends it. */
 
 const uz = {
+  studio: {
+    title: "Studiya", denied: "Studiya dizaynerlar uchun: portfolio, AI uslub va profil.", publicProfile: "Ommaviy profil",
+    tabs: { works: "Portfolio", style: "AI uslub", profile: "Profil" },
+    stats: { works: "ish", verified: "tasdiqlangan", analysed: "AI tahlil qilgan" },
+    add: "Yangi ish qo'shish", addLead: "Rasm, sarlavha va qisqa tavsif. AI ish turi, kiyim, siluet, uslub va texnikalarni o'zi aniqlaydi.",
+    drop: "Rasmni shu yerga tashlang yoki tanlang", formats: "JPG · PNG · WEBP · GIF, 10 MB gacha", change: "Boshqa rasm",
+    workTitle: "Sarlavha", workTitlePh: "Masalan: Ayollar paltosi lekalasi, 42–52", desc: "Tavsif", descPh: "Mato, o'lchamlar, qaysi ish qilingan…",
+    upload: "Yuklash va AI tahlil", badType: "Faqat rasm: JPG, PNG, WEBP yoki GIF", tooBig: "Rasm 10 MB dan oshmasin", needTitle: "Sarlavha kiriting",
+    empty: "Portfolio hali bo'sh. Birinchi ishingizni yuklang — AI uni darhol tahlil qiladi.",
+    analysing: "AI tahlil qilmoqda", analysed: "AI aniqladi", failed: "AI tahlil qila olmadi", verifiedLocked: "Tasdiqlangan ishni o'chirib bo'lmaydi",
+    garment: "Kiyim", silhouette: "Siluet", styleKw: "Uslub", techniques: "Texnikalar",
+    remove: "O'chirish", confirmRemove: "Shu ish o'chirilsinmi?", yesRemove: "Ha, o'chirish", cancel: "Bekor qilish",
+    styleH: "Uslubingiz — ishlaringizdan.", styleLead: "AI har bir portfolio rasmini o'qiydi va xulosa chiqaradi. Platformada tasdiqlangan ishlar ikki barobar og'irlikda hisoblanadi.",
+    matchingNote: "Buyurtmachi brif yozganda AI aynan shu profilni brif bilan solishtirib, eng mos 3 dizaynerni tanlaydi.",
+    fewWorks: (n: number) => `Yana ${n} ta ish yuklang — moslashtirish aniqroq bo'ladi.`,
+    workTypes: "Ish turlari", styles: "Uslublar", garments: "Kiyimlar", skills: "Ko'nikmalar", none: "Hali ma'lumot yo'q",
+    analysedOf: (a: number, v: number) => `${a} ta ish tahlil qilindi · ${v} tasi tasdiqlangan`,
+    profileH: "Profil", profileLead: "Buyurtmachilar va AI moslashtirish shu ma'lumotni ko'radi.",
+    name: "Ism familiya", spec: "Mutaxassislik", specPh: "Konstruktor-modelyer, ustki kiyim", city: "Shahar", bio: "O'zingiz haqingizda", bioPh: "Tajriba, kuchli tomonlar, qaysi ishlarni olasiz…",
+    save: "Saqlash", saved: "Profil saqlandi.", preview: "Ommaviy profilda shunday ko'rinadi",
+  },
   errors: { broken: "Nimadir noto'g'ri ketdi", reload: "Sahifani qayta yuklab ko'ring.", notFound: "Sahifa topilmadi" },
   status: {
     contract: { AwaitingFunding: "To'lov kutilmoqda", Funded: "Escrow'da", Submitted: "Ish topshirildi", Approved: "Yakunlangan", Disputed: "Nizo", Refunded: "Qaytarilgan" } as Record<string, string>,
@@ -85,6 +106,27 @@ const uz = {
 export type PagesDict = typeof uz;
 
 const ru: PagesDict = {
+  studio: {
+    title: "Студия", denied: "Студия — для дизайнеров: портфолио, AI-стиль и профиль.", publicProfile: "Публичный профиль",
+    tabs: { works: "Портфолио", style: "AI-стиль", profile: "Профиль" },
+    stats: { works: "работ", verified: "подтверждено", analysed: "проанализировано AI" },
+    add: "Добавить работу", addLead: "Изображение, заголовок и короткое описание. AI сам определит тип работы, изделие, силуэт, стиль и техники.",
+    drop: "Перетащите изображение сюда или выберите", formats: "JPG · PNG · WEBP · GIF, до 10 МБ", change: "Другое изображение",
+    workTitle: "Заголовок", workTitlePh: "Например: лекала женского пальто, 42–52", desc: "Описание", descPh: "Ткань, размеры, какая работа сделана…",
+    upload: "Загрузить и проанализировать", badType: "Только изображения: JPG, PNG, WEBP или GIF", tooBig: "Изображение не больше 10 МБ", needTitle: "Введите заголовок",
+    empty: "Портфолио пока пусто. Загрузите первую работу — AI сразу её проанализирует.",
+    analysing: "AI анализирует", analysed: "AI определил", failed: "AI не смог проанализировать", verifiedLocked: "Подтверждённую работу удалить нельзя",
+    garment: "Изделие", silhouette: "Силуэт", styleKw: "Стиль", techniques: "Техники",
+    remove: "Удалить", confirmRemove: "Удалить эту работу?", yesRemove: "Да, удалить", cancel: "Отмена",
+    styleH: "Ваш стиль — из ваших работ.", styleLead: "AI читает каждое изображение портфолио и делает вывод. Подтверждённые на платформе работы учитываются с двойным весом.",
+    matchingNote: "Когда заказчик пишет бриф, AI сравнивает его именно с этим профилем и выбирает 3 самых подходящих дизайнеров.",
+    fewWorks: (n: number) => `Загрузите ещё ${n} — подбор станет точнее.`,
+    workTypes: "Виды работ", styles: "Стили", garments: "Изделия", skills: "Навыки", none: "Пока нет данных",
+    analysedOf: (a: number, v: number) => `Проанализировано работ: ${a} · подтверждённых: ${v}`,
+    profileH: "Профиль", profileLead: "Эти данные видят заказчики и AI-подбор.",
+    name: "Имя и фамилия", spec: "Специализация", specPh: "Конструктор-модельер, верхняя одежда", city: "Город", bio: "О себе", bioPh: "Опыт, сильные стороны, какие заказы берёте…",
+    save: "Сохранить", saved: "Профиль сохранён.", preview: "Так это выглядит в публичном профиле",
+  },
   errors: { broken: "Что-то пошло не так", reload: "Попробуйте перезагрузить страницу.", notFound: "Страница не найдена" },
   status: {
     contract: { AwaitingFunding: "Ожидает оплаты", Funded: "В эскроу", Submitted: "Работа сдана", Approved: "Завершено", Disputed: "Спор", Refunded: "Возвращено" },
@@ -167,6 +209,27 @@ const ru: PagesDict = {
 };
 
 const en: PagesDict = {
+  studio: {
+    title: "Studio", denied: "The studio is for designers: portfolio, AI style and profile.", publicProfile: "Public profile",
+    tabs: { works: "Portfolio", style: "AI style", profile: "Profile" },
+    stats: { works: "works", verified: "verified", analysed: "analysed by AI" },
+    add: "Add a work", addLead: "An image, a title and a short description. AI works out the work type, garment, silhouette, style and techniques on its own.",
+    drop: "Drop an image here or choose one", formats: "JPG · PNG · WEBP · GIF, up to 10 MB", change: "Choose another",
+    workTitle: "Title", workTitlePh: "For example: women's coat pattern, 42–52", desc: "Description", descPh: "Fabric, sizes, what work was done…",
+    upload: "Upload and analyse", badType: "Images only: JPG, PNG, WEBP or GIF", tooBig: "The image must be 10 MB or less", needTitle: "Enter a title",
+    empty: "Your portfolio is empty. Upload your first work and AI analyses it right away.",
+    analysing: "AI is analysing", analysed: "AI found", failed: "AI couldn't analyse this", verifiedLocked: "Verified work can't be deleted",
+    garment: "Garment", silhouette: "Silhouette", styleKw: "Style", techniques: "Techniques",
+    remove: "Delete", confirmRemove: "Delete this work?", yesRemove: "Yes, delete", cancel: "Cancel",
+    styleH: "Your style, read from your work.", styleLead: "AI reads every portfolio image and sums it up. Work verified on the platform counts double.",
+    matchingNote: "When a client writes a brief, AI compares it with exactly this profile to pick the 3 best-matching designers.",
+    fewWorks: (n: number) => `Upload ${n} more to sharpen your matches.`,
+    workTypes: "Work types", styles: "Styles", garments: "Garments", skills: "Skills", none: "No data yet",
+    analysedOf: (a: number, v: number) => `${a} works analysed · ${v} verified`,
+    profileH: "Profile", profileLead: "Clients and AI matching see this information.",
+    name: "Full name", spec: "Specialization", specPh: "Pattern maker, outerwear", city: "City", bio: "About you", bioPh: "Experience, strengths, the jobs you take on…",
+    save: "Save", saved: "Profile saved.", preview: "How it looks on your public profile",
+  },
   errors: { broken: "Something went wrong", reload: "Try reloading the page.", notFound: "Page not found" },
   status: {
     contract: { AwaitingFunding: "Awaiting payment", Funded: "In escrow", Submitted: "Work delivered", Approved: "Completed", Disputed: "Disputed", Refunded: "Refunded" },

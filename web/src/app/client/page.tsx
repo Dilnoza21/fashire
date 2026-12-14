@@ -44,7 +44,10 @@ export default function Cabinet() {
   return (
     <Container className="py-16">
       <h1 className="display text-[80px]">{session.user.fullName}</h1>
-      <p className="mt-3 text-[16px] text-muted">{role === "Client" ? cb.client : cb.designer}</p>
+      <div className="mt-3 flex items-center gap-6">
+        <p className="text-[16px] text-muted">{role === "Client" ? cb.client : cb.designer}</p>
+        {role === "Designer" && <Link href="/studio" className="link-underline text-[15px] font-medium">{pt.studio.title}: {pt.studio.tabs.works} · {pt.studio.tabs.style} · {pt.studio.tabs.profile} →</Link>}
+      </div>
       {error && <div className="mt-12"><ErrorState message={error} onRetry={reload} /></div>}
       {!data && !error && <PageLoading />}
       {data && (

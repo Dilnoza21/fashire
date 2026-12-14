@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useSession } from "@/lib/session";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import type { DesignerProfile, PortfolioItem } from "@/lib/types";
@@ -59,6 +61,8 @@ export default function DesignerPage() {
   const { id } = useParams<{ id: string }>();
   const [onlyVerified, setOnlyVerified] = useState(false);
   const t = usePT().designer;
+  const studio = usePT().studio.title;
+  const own = useSession()?.user.id === id;
   const { data: d, error, loading, reload } = useLoad(() => api<DesignerProfile>(`/api/designers/${id}`, { token: null }), [id]);
 
   if (loading && !d) return <PageLoading />;
@@ -80,6 +84,7 @@ export default function DesignerPage() {
           <div className="col-span-8 stagger">
             <h1 className="display text-[112px] leading-[0.92]">{d.fullName.split(" ").map((p, i) => <span key={i} className="block">{i === 1 ? <em>{p}</em> : p}</span>)}</h1>
             <p className="mt-8 flex items-center gap-3 text-[20px] text-ink-soft">{d.specialization} · {d.city} {d.isPro && <ProMark />}</p>
+            {own && <Link href="/studio?tab=profile" className="link-underline mt-5 inline-block text-[15px] font-medium">{studio} →</Link>}
           </div>
           <div className="col-span-4 flex flex-col justify-end">
             <p className="display text-[22px] italic leading-relaxed text-ink-soft">{d.bio}</p>

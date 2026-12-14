@@ -2,7 +2,7 @@
 
 const uz = {
   nav: {
-    projects: "Loyihalar", messages: "Xabarlar", payment: "To'lov", order: "Buyurtma berish", cabinet: "Kabinet",
+    projects: "Loyihalar", messages: "Xabarlar", payment: "To'lov", order: "Buyurtma berish", cabinet: "Kabinet", studio: "Studiya",
     login: "Kirish", logout: "Chiqish", language: "Til", menu: "Asosiy menyu", home: "Bosh sahifa",
     roles: { Client: "Buyurtmachi", Designer: "Dizayner", Admin: "Admin" },
     pro: "PRO",
@@ -122,7 +122,7 @@ export type Dict = typeof uz;
 
 const ru: Dict = {
   nav: {
-    projects: "Проекты", messages: "Сообщения", payment: "Оплата", order: "Сделать заказ", cabinet: "Кабинет",
+    projects: "Проекты", messages: "Сообщения", payment: "Оплата", order: "Сделать заказ", cabinet: "Кабинет", studio: "Студия",
     login: "Войти", logout: "Выйти", language: "Язык", menu: "Главное меню", home: "Главная",
     roles: { Client: "Заказчик", Designer: "Дизайнер", Admin: "Админ" },
     pro: "PRO",
@@ -240,7 +240,7 @@ const ru: Dict = {
 
 const en: Dict = {
   nav: {
-    projects: "Projects", messages: "Messages", payment: "Payment", order: "Place an order", cabinet: "Dashboard",
+    projects: "Projects", messages: "Messages", payment: "Payment", order: "Place an order", cabinet: "Dashboard", studio: "Studio",
     login: "Sign in", logout: "Sign out", language: "Language", menu: "Main menu", home: "Home",
     roles: { Client: "Client", Designer: "Designer", Admin: "Admin" },
     pro: "PRO",

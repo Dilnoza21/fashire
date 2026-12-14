@@ -113,3 +113,15 @@
   .draw { animation: none; stroke-dashoffset: 0; }
 }
 @keyframes fade-only { from { opacity: 0; } }
+
+/* Studio: AI reading a portfolio image. A light band sweeps down the picture, then the result settles in. */
+@keyframes ai-sweep { from { transform: translate3d(0, -100%, 0); } to { transform: translate3d(0, 250%, 0); } }
+@keyframes ai-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@layer components {
+  .ai-sweep { animation: ai-sweep 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+  .ai-pulse { animation: ai-pulse 1.2s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-sweep { animation: none; opacity: 0; }
+  .ai-pulse { animation: none; opacity: 1; }
+}
