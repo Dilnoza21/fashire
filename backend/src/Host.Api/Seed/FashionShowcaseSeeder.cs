@@ -20,7 +20,7 @@ namespace Fashire.Host.Api.Seed;
 /// (some verified), plus the demo order "ayollar kuzgi paltosi". Idempotent: keyed by the first showcase phone, so it also
 /// runs once on databases seeded before it existed.
 /// </summary>
-public sealed class FashionShowcaseSeeder(DbContext db, IFileStorage storage, KeywordAiAssistant keywordAi, ILogger<FashionShowcaseSeeder> logger)
+public sealed class FashionShowcaseSeeder(DbContext db, IFileStorage storage, KeywordAiAssistant keywordAi, SeedPhotos photos, ILogger<FashionShowcaseSeeder> logger)
 {
     public const string OuterwearDesignerPhone = "+998900000011";
 
@@ -167,6 +167,12 @@ public sealed class FashionShowcaseSeeder(DbContext db, IFileStorage storage, Ke
         item.SetStyle(w.Style);
         try
         {
+            if (await photos.UploadAsync(designerId, item.Id, w.Title, ct) is { } photo)
+            {
+                (item.ImageKey, item.ImageUrl, item.PerceptualHash) = (photo.Key, photo.Url, photo.Hash);
+                db.Add(item);
+                return;
+            }
             using var img = Render(w.Title);
             item.PerceptualHash = ImageHashService.ComputeComparable(img) is { } h ? ImageHashService.ToStored(h) : null;
             using var ms = new MemoryStream();

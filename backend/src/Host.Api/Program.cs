@@ -72,6 +72,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<FashionShowcaseSeeder>();
 builder.Services.AddScoped<DatabaseSeeder>();
+builder.Services.AddScoped<SeedPhotos>();
 builder.Services.AddScoped<MaintenanceJobs>();
 builder.Services.AddScoped<PortfolioAiTaggingJob>();
 builder.Services.AddScoped<ContractPreviewJob>();

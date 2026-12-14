@@ -36,10 +36,13 @@ export const rankProjects = (xs: Project[]) => [...xs].sort((a, b) =>
   b.designer.rating - a.designer.rating ||
   +new Date(b.work.createdAt) - +new Date(a.work.createdAt));
 
-/** All portfolio works on the platform (the API exposes them per designer). */
-export async function loadProjects(): Promise<Project[]> {
-  const cards = await api<DesignerCard[]>("/api/designers?pageSize=50", { token: null });
-  const profiles = await Promise.all(cards.map(c => api<DesignerProfile>(`/api/designers/${c.id}`, { token: null }).catch(() => null)));
-  return rankProjects(profiles.filter((p): p is DesignerProfile => !!p).flatMap(d =>
+/** Designers and all their portfolio works (the API exposes works per designer). */
+export async function loadCatalog(): Promise<{ designers: DesignerCard[]; projects: Project[] }> {
+  const designers = await api<DesignerCard[]>("/api/designers?pageSize=50", { token: null });
+  const profiles = await Promise.all(designers.map(c => api<DesignerProfile>(`/api/designers/${c.id}`, { token: null }).catch(() => null)));
+  const projects = rankProjects(profiles.filter((p): p is DesignerProfile => !!p).flatMap(d =>
     d.portfolio.map(work => ({ work, designer: { id: d.id, fullName: d.fullName, specialization: d.specialization, city: d.city, isPro: d.isPro, rating: d.rating, ratingCount: d.ratingCount } }))));
+  return { designers, projects };
 }
+
+export const loadProjects = () => loadCatalog().then(c => c.projects);

@@ -77,3 +77,14 @@
 }
 
 @keyframes satin-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+
+/* Garment hang-tag: chamfered top, punched hole. */
+@layer components {
+  .hang-tag {
+    clip-path: polygon(16% 0, 84% 0, 100% 7%, 100% 100%, 0 100%, 0 7%);
+    -webkit-mask: radial-gradient(circle 7px at 50% 20px, transparent 96%, #000 100%);
+    mask: radial-gradient(circle 7px at 50% 20px, transparent 96%, #000 100%);
+  }
+  .photo { filter: grayscale(1) contrast(1.05) brightness(1.02); transition: filter .35s ease; }
+  .group:hover .photo, .group:focus-visible .photo { filter: grayscale(0.15) contrast(1.02); }
+}

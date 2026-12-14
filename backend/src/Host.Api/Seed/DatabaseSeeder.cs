@@ -17,12 +17,13 @@ namespace Fashire.Host.Api.Seed;
 /// First-run demo data: 1 admin, 2 designers (one PRO), 2 clients, 3 open orders (one "SHOSHILINCH/Top"), a few portfolio works.
 /// Idempotent: does nothing if any user exists.
 /// </summary>
-public sealed class DatabaseSeeder(DbContext db, IFileStorage storage, FashionShowcaseSeeder showcase, ILogger<DatabaseSeeder> logger)
+public sealed class DatabaseSeeder(DbContext db, IFileStorage storage, FashionShowcaseSeeder showcase, SeedPhotos photos, ILogger<DatabaseSeeder> logger)
 {
     public async Task SeedAsync(CancellationToken ct)
     {
         await SeedBaseAsync(ct);
         await showcase.SeedAsync(ct);
+        await photos.RefreshAsync(db, ct);
     }
 
     private async Task SeedBaseAsync(CancellationToken ct)
@@ -95,6 +96,12 @@ public sealed class DatabaseSeeder(DbContext db, IFileStorage storage, FashionSh
             };
             try
             {
+                if (await photos.UploadAsync(designerId, item.Id, w.Title, ct) is { } photo)
+                {
+                    (item.ImageKey, item.ImageUrl, item.PerceptualHash) = (photo.Key, photo.Url, photo.Hash);
+                    db.Add(item);
+                    continue;
+                }
                 using var img = new Image<Rgba32>(800, 600, Color.ParseHex(palette[(i + designerId.GetHashCode()) & 3]));
                 img.Mutate(x => x.Fill(Color.FromRgba(255, 255, 255, 40), new SixLabors.ImageSharp.Drawing.EllipsePolygon(400, 300, 220)));
                 using var ms = new MemoryStream();
