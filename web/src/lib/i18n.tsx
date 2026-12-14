@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { dictionaries, type Dict } from "./dictionaries";
+import { pages, type PagesDict } from "./dict-pages";
+import { setFormatLang } from "./format";
 
 export type Lang = "uz" | "ru" | "en";
 export const LANGS: { code: Lang; native: string }[] = [
@@ -16,6 +18,7 @@ const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: "u
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("uz");
+  setFormatLang(lang); // before children render, so som()/shortDate() follow the language on this pass
   useEffect(() => {
     const saved = localStorage.getItem(KEY) as Lang | null;
     if (saved && saved in dictionaries) setLangState(saved);
@@ -28,6 +31,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 export const useLang = () => useContext(Ctx);
 export function useT(): Dict { return dictionaries[useContext(Ctx).lang]; }
+/** Copy for the deal flow screens (cabinet, order, contract, chat, designer profile). */
+export function usePT(): PagesDict { return pages[useContext(Ctx).lang]; }
 
 const CURRENCY: Record<Lang, string> = { uz: "so'm", ru: "сум", en: "UZS" };
 /** Money in the current language: 4 500 000 so'm / 4 500 000 сум / 4 500 000 UZS. */

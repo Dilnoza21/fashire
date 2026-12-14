@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { usePT, useT } from "@/lib/i18n";
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "ghost"; busy?: boolean };
 
@@ -31,7 +31,9 @@ export function Container({ children, className = "" }: { children: React.ReactN
 }
 
 /** Calm, full-width error state: never a broken page. */
-export function ErrorState({ title = "Ma'lumotni yuklab bo'lmadi", message, onRetry }: { title?: string; message?: string; onRetry?: () => void }) {
+export function ErrorState({ title, message, onRetry }: { title?: string; message?: string; onRetry?: () => void }) {
+  const fallback = useT().common.loadFailed;
+  title ??= fallback;
   return (
     <div className="relative animate-fade overflow-hidden rounded-[28px] border rule bg-white/50 py-20 text-center">
       <div aria-hidden className="satin absolute inset-x-0 -bottom-10 h-40 opacity-40" />
@@ -48,7 +50,9 @@ export function Notice({ children, tone = "accent" }: { children: React.ReactNod
   return <div role="status" className={`animate-rise rounded-2xl border px-5 py-4 text-[14px] leading-relaxed ${c}`}>{children}</div>;
 }
 
-export function PageLoading({ label = "Yuklanmoqda" }: { label?: string }) {
+export function PageLoading({ label }: { label?: string }) {
+  const fallback = usePT().ui.loading;
+  label ??= fallback;
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-6">
       <div className="relative h-px w-48 overflow-hidden bg-line">
@@ -60,7 +64,9 @@ export function PageLoading({ label = "Yuklanmoqda" }: { label?: string }) {
 }
 
 /** The AI "at work" moment: a scanning hairline and a slow cycle of what the model is doing. */
-export function AiThinking({ steps, title = "AI tahlil qilmoqda" }: { steps: string[]; title?: string }) {
+export function AiThinking({ steps, title }: { steps: string[]; title?: string }) {
+  const fallback = usePT().ui.aiThinking;
+  title ??= fallback;
   const [i, setI] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setI(x => Math.min(x + 1, steps.length - 1)), 650);
@@ -98,7 +104,9 @@ export function ProMark() {
   return <span className="sheen rounded-full px-2 py-0.5 text-[10px] font-bold tracking-[0.12em]">PRO</span>;
 }
 
-export function VerifiedMark({ label = "Tasdiqlangan" }: { label?: string }) {
+export function VerifiedMark({ label }: { label?: string }) {
+  const fallback = usePT().ui.verified;
+  label ??= fallback;
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ok">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden><circle cx="6" cy="6" r="5.5" stroke="currentColor" /><path d="M3.5 6.2l1.6 1.6 3.4-3.6" stroke="currentColor" /></svg>

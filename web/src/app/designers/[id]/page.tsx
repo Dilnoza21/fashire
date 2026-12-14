@@ -7,14 +7,16 @@ import { useLoad } from "@/lib/use-load";
 import type { DesignerProfile, PortfolioItem } from "@/lib/types";
 import { capitalize, tag, workLabel } from "@/lib/format";
 import { Container, ErrorState, Eyebrow, PageLoading, ProMark, VerifiedMark } from "@/components/ui";
+import { usePT } from "@/lib/i18n";
 
 function Work({ w, i, large }: { w: PortfolioItem; i: number; large: boolean }) {
+  const t = usePT().designer;
   return (
     <figure className={`group ${large ? "col-span-2 row-span-2" : ""}`}>
       <div className={`relative overflow-hidden bg-paper-deep ${w.isVerifiedWork ? "outline outline-1 outline-offset-[6px] outline-ok/60" : ""}`}>
         <img src={w.imageUrl} alt={w.title} className={`work-img w-full object-cover group-hover:scale-[1.03] ${large ? "aspect-[4/5]" : "aspect-[3/4]"}`} />
         {w.isVerifiedWork && (
-          <div className="absolute left-0 top-0 bg-paper/95 px-4 py-2.5"><VerifiedMark label="Platformada tasdiqlangan ish" /></div>
+          <div className="absolute left-0 top-0 bg-paper/95 px-4 py-2.5"><VerifiedMark label={t.verifiedWork} /></div>
         )}
       </div>
       <figcaption className="mt-5 grid grid-cols-[auto_1fr] gap-x-5">
@@ -36,6 +38,7 @@ function Work({ w, i, large }: { w: PortfolioItem; i: number; large: boolean }) 
 }
 
 function StyleColumn({ title, items }: { title: string; items: string[] }) {
+  const t = usePT().designer;
   return (
     <div className="border-t rule pt-6">
       <Eyebrow>{title}</Eyebrow>
@@ -47,7 +50,7 @@ function StyleColumn({ title, items }: { title: string; items: string[] }) {
             </li>
           ))}
         </ol>
-      ) : <p className="mt-5 text-[14px] text-muted">Hali tahlil qilinmagan</p>}
+      ) : <p className="mt-5 text-[14px] text-muted">{t.notAnalyzed}</p>}
     </div>
   );
 }
@@ -55,18 +58,19 @@ function StyleColumn({ title, items }: { title: string; items: string[] }) {
 export default function DesignerPage() {
   const { id } = useParams<{ id: string }>();
   const [onlyVerified, setOnlyVerified] = useState(false);
+  const t = usePT().designer;
   const { data: d, error, loading, reload } = useLoad(() => api<DesignerProfile>(`/api/designers/${id}`, { token: null }), [id]);
 
   if (loading && !d) return <PageLoading />;
-  if (error || !d) return <Container className="py-24"><ErrorState title="Profilni ochib bo'lmadi" message={error ?? undefined} onRetry={reload} /></Container>;
+  if (error || !d) return <Container className="py-24"><ErrorState title={t.openFailed} message={error ?? undefined} onRetry={reload} /></Container>;
 
   const verified = d.portfolio.filter(p => p.isVerifiedWork);
   const works = [...(onlyVerified ? verified : d.portfolio)].sort((a, b) => Number(b.isVerifiedWork) - Number(a.isVerifiedWork));
   const stats: [string, string][] = [
-    ["Bajarilgan buyurtma", String(d.completedOrdersCount)],
-    ["Tasdiqlangan ish", String(verified.length)],
-    ["Reyting", d.ratingCount ? `${d.rating.toFixed(1)}` : "—"],
-    ["Ko'nikma balli", String(d.skillScore)],
+    [t.completed, String(d.completedOrdersCount)],
+    [t.verified, String(verified.length)],
+    [t.rating, d.ratingCount ? `${d.rating.toFixed(1)}` : "—"],
+    [t.skill, String(d.skillScore)],
   ];
 
   return (
@@ -95,24 +99,24 @@ export default function DesignerPage() {
         <Container className="py-20">
           <div className="grid grid-cols-12 gap-12">
             <div className="col-span-4">
-              <Eyebrow className="!text-accent">AI uslub xulosasi</Eyebrow>
-              <h2 className="display mt-4 text-[52px] leading-[1.02]">Uslub —<br />ishlarning o&apos;zidan.</h2>
+              <Eyebrow className="!text-accent">{t.ai}</Eyebrow>
+              <h2 className="display mt-4 text-[52px] leading-[1.02]">{t.h2a}<br />{t.h2b}</h2>
               <p className="mt-6 text-[15px] leading-relaxed text-ink-soft">
-                AI har bir portfolio rasmidan ish turi, kiyim, siluet, uslub va texnikalarni aniqlaydi. Platformada tasdiqlangan ishlar ikki barobar og&apos;irlik bilan hisoblanadi.
+                {t.aiBody}
               </p>
-              <p className="eyebrow mt-8">{d.style.analyzedWorks} ta ish tahlil qilindi · {d.style.verifiedWorks} tasi tasdiqlangan</p>
+              <p className="eyebrow mt-8">{t.analyzed(d.style.analyzedWorks, d.style.verifiedWorks)}</p>
             </div>
             <div className="col-span-8 grid grid-cols-3 gap-10">
-              <StyleColumn title="Uslublar" items={d.style.topStyleKeywords.slice(0, 5)} />
-              <StyleColumn title="Kiyimlar" items={d.style.topGarmentTypes.slice(0, 5)} />
-              <StyleColumn title="Texnikalar" items={d.style.topTechniques.slice(0, 5)} />
+              <StyleColumn title={t.styles} items={d.style.topStyleKeywords.slice(0, 5)} />
+              <StyleColumn title={t.garments} items={d.style.topGarmentTypes.slice(0, 5)} />
+              <StyleColumn title={t.techniques} items={d.style.topTechniques.slice(0, 5)} />
             </div>
           </div>
           {d.skills.length > 0 && (
             <div className="mt-16 grid grid-cols-4 gap-x-12 gap-y-5 border-t rule pt-10">
               {d.skills.slice(0, 8).map(s => (
                 <div key={s.tag}>
-                  <div className="flex justify-between text-[13px]"><span>#{tag(s.tag)}</span><span className="text-muted">{s.verifiedCount ? `${s.verifiedCount} tasdiqlangan` : ""}</span></div>
+                  <div className="flex justify-between text-[13px]"><span>#{tag(s.tag)}</span><span className="text-muted">{s.verifiedCount ? t.skillVerified(s.verifiedCount) : ""}</span></div>
                   <div className="mt-2 h-px bg-line-strong"><div className="h-px bg-ink" style={{ width: `${Math.min(100, s.score * 10)}%` }} /></div>
                 </div>
               ))}
@@ -125,13 +129,13 @@ export default function DesignerPage() {
         <div className="flex items-end justify-between border-b rule pb-6">
           <h2 className="display text-[56px]">Portfolio</h2>
           <div className="flex gap-8">
-            {[["Barchasi", false, d.portfolio.length], ["Tasdiqlangan", true, verified.length]].map(([label, v, n]) => (
+            {[[t.all, false, d.portfolio.length], [t.onlyVerified, true, verified.length]].map(([label, v, n]) => (
               <button key={String(label)} onClick={() => setOnlyVerified(v as boolean)}
                 className={`eyebrow pb-1 transition-colors ${onlyVerified === v ? "border-b rule !text-ink" : "hover:!text-ink"}`}>{label} · {n}</button>
             ))}
           </div>
         </div>
-        {works.length === 0 ? <p className="py-16 text-muted">Hali ishlar yo&apos;q.</p> : (
+        {works.length === 0 ? <p className="py-16 text-muted">{t.noWorks}</p> : (
           <div key={String(onlyVerified)} className="stagger mt-14 grid grid-cols-4 gap-x-10 gap-y-16">
             {works.map((w, i) => <Work key={w.id} w={w} i={i} large={i === 0} />)}
           </div>

@@ -10,6 +10,7 @@ import { useRequireAuth } from "@/lib/use-auth";
 import type { ChatMessage, Contract, ConversationInfo, SendMessageResult } from "@/lib/types";
 import { blockReason, shortDate, time } from "@/lib/format";
 import { Container, ErrorState, Eyebrow, PageLoading } from "@/components/ui";
+import { usePT, useT } from "@/lib/i18n";
 
 const MAX_VIOLATIONS = 3;
 
@@ -27,6 +28,11 @@ function Thread() {
   const hub = useRef<HubConnection | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const me = session?.user.id;
+  const t = usePT().chat;
+  const close = useT().common.close;
+  // Copy read inside the effect below without re-running it when the language changes.
+  const copy = useRef(t);
+  copy.current = t;
 
   // Conversation header (peer, order, contract) + history.
   useEffect(() => {
@@ -36,8 +42,8 @@ function Thread() {
         const contracts = await api<Contract[]>("/api/contracts/my");
         const c = contracts.find(x => x.orderId === orderId);
         const peerId = peerParam ?? (c ? (c.clientId === me ? c.designerId : c.clientId) : null);
-        if (!peerId) throw new Error("Suhbatdosh topilmadi");
-        setInfo({ peerId, peerName: c ? (c.clientId === me ? c.designerName : c.clientName) : "Suhbatdosh", orderTitle: c?.orderTitle ?? "Buyurtma", contract: c ?? null });
+        if (!peerId) throw new Error(copy.current.noPeer);
+        setInfo({ peerId, peerName: c ? (c.clientId === me ? c.designerName : c.clientName) : copy.current.peer, orderTitle: c?.orderTitle ?? copy.current.order, contract: c ?? null });
         setMessages(await api<ChatMessage[]>(`/api/chat/${orderId}/messages?peerId=${peerId}`));
       } catch (e) { setError(errorMessage(e)); }
     })();
@@ -60,8 +66,8 @@ function Thread() {
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length]);
 
   if (!session) return <PageLoading />;
-  if (error) return <Container className="py-24"><ErrorState title="Chatni ochib bo'lmadi" message={error} onRetry={() => location.reload()} /></Container>;
-  if (!info) return <PageLoading label="Chat ochilmoqda" />;
+  if (error) return <Container className="py-24"><ErrorState title={t.openFailed} message={error} onRetry={() => location.reload()} /></Container>;
+  if (!info) return <PageLoading label={t.opening} />;
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +80,7 @@ function Thread() {
         ? await hub.current.invoke<SendMessageResult>("SendMessage", req)
         : await api<SendMessageResult>("/api/chat/messages", { body: req });
       setMessages(xs => xs.some(x => x.id === r.message.id) ? xs : [...xs, r.message]);
-      if (r.message.isBlocked || r.warning) setWarning({ text: r.warning ?? "Xabar yuborilmadi", count: r.violationCount, mutedUntil: r.mutedUntil });
+      if (r.message.isBlocked || r.warning) setWarning({ text: r.warning ?? t.notSentShort, count: r.violationCount, mutedUntil: r.mutedUntil });
       else { setWarning(null); setText(""); }
       if (r.message.isBlocked) setText("");
     } catch (err) {
@@ -92,25 +98,25 @@ function Thread() {
             <h1 className="display text-[48px] leading-none">{info.peerName}</h1>
             <p className="mt-4 text-[15px] text-ink-soft">{info.orderTitle}</p>
             <div className="mt-6 flex items-center gap-2.5 text-[14px] font-medium text-muted">
-              <span className={`h-1.5 w-1.5 rounded-full ${live ? "bg-ok" : "bg-line-strong"}`} />{live ? "Real vaqtda ulangan" : "Ulanmoqda"}
+              <span className={`h-1.5 w-1.5 rounded-full ${live ? "bg-ok" : "bg-line-strong"}`} />{live ? t.live : t.connecting}
             </div>
-            {info.contract && <Link href={`/contracts/${info.contract.id}`} className="eyebrow link-underline mt-10 inline-block !text-ink">Bitimga qaytish →</Link>}
+            {info.contract && <Link href={`/contracts/${info.contract.id}`} className="eyebrow link-underline mt-10 inline-block !text-ink">{t.back} →</Link>}
           </div>
           <div className="border-t rule pt-7">
-            <Eyebrow className="!text-ink">Anti-Leak himoyasi</Eyebrow>
+            <Eyebrow className="!text-ink">{t.shield}</Eyebrow>
             <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">
-              Telefon raqam, Telegram/Instagram, havola va karta raqamlari avtomatik bloklanadi. Barcha kelishuvlar platforma ichida — shunda to&apos;lov escrow bilan kafolatlanadi.
+              {t.shieldBody}
             </p>
             <div className="mt-5 flex gap-1.5">
               {Array.from({ length: MAX_VIOLATIONS }, (_, i) => <span key={i} className={`h-1 flex-1 ${i < (warning?.count ?? session.user.violationCount) ? "bg-accent" : "bg-line-strong"}`} />)}
             </div>
-            <p className="eyebrow mt-2 !text-[10px]">{MAX_VIOLATIONS}-urinishda chat 24 soatga yopiladi</p>
+            <p className="eyebrow mt-2 !text-[10px]">{t.limit(MAX_VIOLATIONS)}</p>
           </div>
         </aside>
 
         <section className="col-span-8 flex min-h-0 flex-col">
           <div className="flex-1 space-y-5 overflow-y-auto px-12 py-10">
-            {messages.length === 0 && <p className="display py-20 text-center text-[26px] italic text-muted">Suhbatni boshlang.</p>}
+            {messages.length === 0 && <p className="display py-20 text-center text-[26px] italic text-muted">{t.start}</p>}
             {messages.map((m, i) => {
               const mine = m.senderId === me;
               const showDay = i === 0 || shortDate(messages[i - 1].sentAt) !== shortDate(m.sentAt);
@@ -122,7 +128,7 @@ function Thread() {
                       <div className={`px-6 py-4 text-[15px] leading-relaxed ${m.isBlocked ? "border border-dashed border-accent/60 text-muted line-through decoration-accent/50"
                         : mine ? "bg-ink text-paper" : "border rule bg-white/80"}`}>{m.content}</div>
                       <div className={`mt-1.5 text-[11px] text-muted ${mine ? "text-right" : ""}`}>
-                        {m.isBlocked ? <span className="text-accent">Yuborilmadi · {blockReason(m.blockReason)} bloklandi</span> : time(m.sentAt)}
+                        {m.isBlocked ? <span className="text-accent">{t.notSent(blockReason(m.blockReason))}</span> : time(m.sentAt)}
                       </div>
                     </div>
                   </div>
@@ -135,18 +141,18 @@ function Thread() {
           {warning && (
             <div key={warning.count + warning.text} className="mx-12 mb-4 flex animate-rise items-start justify-between gap-6 border-l-2 border-accent bg-accent-wash px-7 py-5">
               <div>
-                <Eyebrow className="!text-accent">{muted ? "Chat vaqtincha yopildi" : `Ogohlantirish · ${warning.count} / ${MAX_VIOLATIONS}`}</Eyebrow>
+                <Eyebrow className="!text-accent">{muted ? t.closed : t.warning(warning.count, MAX_VIOLATIONS)}</Eyebrow>
                 <p className="display mt-2 text-[19px] italic leading-snug">{warning.text}</p>
               </div>
-              <button onClick={() => setWarning(null)} className="text-xl leading-none text-muted hover:text-ink" aria-label="Yopish">×</button>
+              <button onClick={() => setWarning(null)} className="text-xl leading-none text-muted hover:text-ink" aria-label={close}>×</button>
             </div>
           )}
 
           <form onSubmit={send} className="flex items-center gap-6 border-t rule px-12 py-6">
-            <input value={text} onChange={e => setText(e.target.value)} disabled={!!muted} placeholder={muted ? "Chat 24 soatga yopilgan" : "Xabar yozing…"}
+            <input value={text} onChange={e => setText(e.target.value)} disabled={!!muted} placeholder={muted ? t.mutedPh : t.placeholder}
               className="flex-1 bg-transparent py-3 text-[17px] outline-none placeholder:text-muted disabled:cursor-not-allowed" />
             <button disabled={sending || !text.trim() || !!muted}
-              className="h-12 rounded-full bg-ink px-8 text-[15px] font-medium text-paper active:scale-[0.97] transition-colors hover:bg-accent disabled:opacity-40">Yuborish</button>
+              className="h-12 rounded-full bg-ink px-8 text-[15px] font-medium text-paper active:scale-[0.97] transition-colors hover:bg-accent disabled:opacity-40">{t.send}</button>
           </form>
         </section>
       </div>

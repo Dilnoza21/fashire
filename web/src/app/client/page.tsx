@@ -7,11 +7,7 @@ import { useLoad } from "@/lib/use-load";
 import type { Contract, Order, Proposal } from "@/lib/types";
 import { shortDate, som } from "@/lib/format";
 import { Container, ErrorState, Eyebrow, PageLoading } from "@/components/ui";
-
-const CONTRACT_STATUS: Record<string, string> = {
-  AwaitingFunding: "To'lov kutilmoqda", Funded: "Escrow'da", Submitted: "Ish topshirildi", Approved: "Yakunlangan", Disputed: "Nizo", Refunded: "Qaytarilgan",
-};
-const ORDER_STATUS: Record<string, string> = { Open: "Ochiq", InProgress: "Bajarilmoqda", Completed: "Yakunlangan", Cancelled: "Bekor qilingan" };
+import { usePT } from "@/lib/i18n";
 
 function Row({ href, title, meta, right, accent }: { href: string; title: string; meta: string; right: string; accent?: boolean }) {
   return (
@@ -35,6 +31,8 @@ function Section({ title, count, children, empty }: { title: string; count?: num
 export default function Cabinet() {
   const session = useRequireAuth(["Client", "Designer"]);
   const role = session?.user.role;
+  const pt = usePT();
+  const st = pt.status, cb = pt.cabinet;
   const { data, error, reload } = useLoad(async () => {
     const contracts = await api<Contract[]>("/api/contracts/my");
     if (role === "Client") return { contracts, orders: await api<Order[]>("/api/orders/my"), feed: [] as Order[], proposals: [] as Proposal[] };
@@ -46,30 +44,30 @@ export default function Cabinet() {
   return (
     <Container className="py-16">
       <h1 className="display text-[80px]">{session.user.fullName}</h1>
-      <p className="mt-3 text-[16px] text-muted">{role === "Client" ? "Buyurtmachi kabineti" : "Dizayner kabineti"}</p>
+      <p className="mt-3 text-[16px] text-muted">{role === "Client" ? cb.client : cb.designer}</p>
       {error && <div className="mt-12"><ErrorState message={error} onRetry={reload} /></div>}
       {!data && !error && <PageLoading />}
       {data && (
         <div className="grid grid-cols-2 gap-x-16">
-          <Section title="Bitimlar" count={data.contracts.length} empty="Hali bitim yo'q.">
+          <Section title={cb.contracts} count={data.contracts.length} empty={cb.noContracts}>
             {data.contracts.map(c => (
               <Row key={c.id} href={`/contracts/${c.id}`} title={c.orderTitle} accent={c.status === "Submitted" || c.status === "AwaitingFunding"}
-                meta={`${role === "Client" ? c.designerName : c.clientName} · ${som(c.totalAmount)}`} right={CONTRACT_STATUS[c.status] ?? c.status} />
+                meta={`${role === "Client" ? c.designerName : c.clientName} · ${som(c.totalAmount)}`} right={st.contract[c.status] ?? c.status} />
             ))}
           </Section>
           {role === "Client" ? (
-            <Section title="Buyurtmalarim" count={data.orders.length} empty="Hali buyurtma yo'q.">
-              {data.orders.map(o => <Row key={o.id} href={`/orders/${o.id}`} title={o.title} meta={`${som(o.budgetAmount)} · ${o.proposalsCount} ariza · ${shortDate(o.createdAt)}`} right={ORDER_STATUS[o.status] ?? o.status} accent={o.isUrgentTop} />)}
+            <Section title={cb.myOrders} count={data.orders.length} empty={cb.noOrders}>
+              {data.orders.map(o => <Row key={o.id} href={`/orders/${o.id}`} title={o.title} meta={`${som(o.budgetAmount)} · ${cb.proposals(o.proposalsCount)} · ${shortDate(o.createdAt)}`} right={st.order[o.status] ?? o.status} accent={o.isUrgentTop} />)}
             </Section>
           ) : (
             <div>
-              <Section title="Buyurtmalar lentasi" count={data.feed.length} empty="Ochiq buyurtma yo'q.">
-                {data.feed.map(o => <Row key={o.id} href={`/orders/${o.id}`} title={o.title} meta={`${som(o.budgetAmount)} · ${o.deadlineDays} kun · ${o.clientName}`}
-                  right={o.alreadyApplied ? "Ariza yuborilgan" : o.isUrgentTop ? "Shoshilinch" : "Ochiq"} accent={o.isUrgentTop} />)}
+              <Section title={cb.feed} count={data.feed.length} empty={cb.noFeed}>
+                {data.feed.map(o => <Row key={o.id} href={`/orders/${o.id}`} title={o.title} meta={`${som(o.budgetAmount)} · ${pt.ui.days(o.deadlineDays)} · ${o.clientName}`}
+                  right={o.alreadyApplied ? st.applied : o.isUrgentTop ? st.urgent : st.order.Open} accent={o.isUrgentTop} />)}
               </Section>
-              <Section title="Arizalarim" count={data.proposals.length} empty="Hali ariza yo'q.">
-                {data.proposals.map(p => <Row key={p.id} href={`/orders/${p.orderId}`} title={p.orderTitle} meta={`${som(p.proposedPrice)} · ${p.proposedDays} kun`}
-                  right={p.status === "Accepted" ? "Qabul qilingan" : p.status === "Rejected" ? "Rad etilgan" : "Kutilmoqda"} />)}
+              <Section title={cb.myProposals} count={data.proposals.length} empty={cb.noProposals}>
+                {data.proposals.map(p => <Row key={p.id} href={`/orders/${p.orderId}`} title={p.orderTitle} meta={`${som(p.proposedPrice)} · ${pt.ui.days(p.proposedDays)}`}
+                  right={st.proposal[p.status] ?? p.status} />)}
               </Section>
             </div>
           )}

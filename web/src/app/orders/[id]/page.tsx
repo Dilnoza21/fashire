@@ -10,11 +10,10 @@ import { shortDate, som } from "@/lib/format";
 import { AiThinking, Button, Container, ErrorState, Eyebrow, Notice, PageLoading, ProMark } from "@/components/ui";
 import { MatchCard } from "@/components/match-card";
 import { TechPackSheet, techPackTitle } from "@/components/tech-pack-sheet";
-
-const MATCH_STEPS = ["Buyurtma brifi o'qilmoqda", "Dizaynerlar portfoliosi solishtirilmoqda", "Tasdiqlangan ishlar va baholar hisobga olinmoqda", "AI eng mos 3 dizaynerni tanlamoqda"];
-const STATUS = { Open: "Ochiq", InProgress: "Bajarilmoqda", Completed: "Yakunlangan", Cancelled: "Bekor qilingan" } as Record<string, string>;
+import { usePT } from "@/lib/i18n";
 
 function Matches({ orderId }: { orderId: string }) {
+  const t = usePT().order;
   const { data, error, loading, reload } = useLoad(async () => {
     const matches = await withMinDuration(api<DesignerMatch[]>(`/api/orders/${orderId}/matches`), 2600);
     const profiles = await Promise.all(matches.map(m => api<DesignerProfile>(`/api/designers/${m.designerId}`).catch(() => undefined)));
@@ -25,16 +24,16 @@ function Matches({ orderId }: { orderId: string }) {
     <section className="mt-20">
       <div className="flex items-end justify-between border-b rule pb-6">
         <div>
-          <h2 className="display text-[56px]">Mos dizaynerlar</h2>
+          <h2 className="display text-[56px]">{t.matches}</h2>
         </div>
         <p className="max-w-md text-right text-[14px] leading-relaxed text-ink-soft">
-          Reyting reklama yoki ovoz balandligidan emas, dizaynerning aynan shu kiyim va ish turi bo&apos;yicha haqiqiy, platformada tasdiqlangan ishlaridan tuziladi.
+          {t.matchesNote}
         </p>
       </div>
       <div className="mt-10">
-        {loading && <AiThinking steps={MATCH_STEPS} title="AI dizaynerlarni tanlamoqda" />}
-        {error && <ErrorState title="Mos dizaynerlarni olib bo'lmadi" message={error} onRetry={reload} />}
-        {data && data.matches.length === 0 && <ErrorState title="Hozircha mos dizayner yo'q" message="Portfoliosida shu turdagi ishlar bor dizaynerlar paydo bo'lganda shu yerda ko'rinadi." />}
+        {loading && <AiThinking steps={t.matchSteps} title={t.matching} />}
+        {error && <ErrorState title={t.matchesFailed} message={error} onRetry={reload} />}
+        {data && data.matches.length === 0 && <ErrorState title={t.noMatches} message={t.noMatchesBody} />}
         {data && data.matches.length > 0 && (
           <div className="stagger grid grid-cols-3 gap-8">
             {data.matches.map((m, i) => <MatchCard key={m.designerId} m={m} rank={i + 1} profile={data.profiles[i]} />)}
@@ -47,6 +46,8 @@ function Matches({ orderId }: { orderId: string }) {
 
 function Proposals({ orderId, open }: { orderId: string; open: boolean }) {
   const router = useRouter();
+  const pt = usePT();
+  const t = pt.order;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data, error: loadError, reload } = useLoad(() => api<Proposal[]>(`/api/orders/${orderId}/proposals`), [orderId]);
@@ -60,11 +61,11 @@ function Proposals({ orderId, open }: { orderId: string; open: boolean }) {
   return (
     <section className="mt-24">
       <div className="flex items-end justify-between border-b rule pb-6">
-        <h2 className="display text-[44px]">Arizalar</h2>
-        <Eyebrow>{data ? `${data.length} ta ariza · PRO dizaynerlar tepada` : ""}</Eyebrow>
+        <h2 className="display text-[44px]">{t.proposals}</h2>
+        <Eyebrow>{data ? t.proposalsCount(data.length) : ""}</Eyebrow>
       </div>
-      {loadError && <div className="mt-8"><ErrorState title="Arizalarni olib bo'lmadi" message={loadError} onRetry={reload} /></div>}
-      {data?.length === 0 && <p className="py-12 text-[15px] text-muted">Hozircha ariza yo&apos;q. Dizaynerlar buyurtmani mobil ilovada ko&apos;rib ariza yuboradi.</p>}
+      {loadError && <div className="mt-8"><ErrorState title={t.proposalsFailed} message={loadError} onRetry={reload} /></div>}
+      {data?.length === 0 && <p className="py-12 text-[15px] text-muted">{t.noProposals}</p>}
       {error && <div className="mt-6"><Notice>{error}</Notice></div>}
       <div className="stagger divide-y divide-line">
         {data?.map(p => (
@@ -76,11 +77,11 @@ function Proposals({ orderId, open }: { orderId: string; open: boolean }) {
             <p className="text-[15px] leading-relaxed text-ink-soft">{p.coverLetter}</p>
             <div className="text-right">
               <div className="display text-[28px]">{som(p.proposedPrice)}</div>
-              <div className="eyebrow mt-1">{p.proposedDays} kun</div>
+              <div className="eyebrow mt-1">{pt.ui.days(p.proposedDays)}</div>
             </div>
             {p.status === "Pending" && open ? (
-              <Button onClick={() => accept(p)} busy={busy === p.id} disabled={!!busy}>Qabul qilish</Button>
-            ) : <span className="eyebrow w-[170px] text-center">{p.status === "Accepted" ? "Qabul qilingan" : p.status === "Rejected" ? "Rad etilgan" : "—"}</span>}
+              <Button onClick={() => accept(p)} busy={busy === p.id} disabled={!!busy}>{t.accept}</Button>
+            ) : <span className="eyebrow w-[170px] text-center">{p.status === "Pending" ? "—" : pt.status.proposal[p.status] ?? p.status}</span>}
           </div>
         ))}
       </div>
@@ -89,9 +90,10 @@ function Proposals({ orderId, open }: { orderId: string; open: boolean }) {
 }
 
 function ProposalForm({ order, onDone }: { order: Order; onDone: () => void }) {
+  const t = usePT().order;
   const [price, setPrice] = useState(order.budgetAmount);
   const [days, setDays] = useState(order.deadlineDays);
-  const [letter, setLetter] = useState("Assalomu alaykum! Ustki kiyim lekalasi va gradatsiya bo'yicha tajribam bor, texnologik kartani ham tayyorlab beraman.");
+  const [letter, setLetter] = useState(t.letterSample);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async () => {
@@ -102,15 +104,15 @@ function ProposalForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const input = "mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-2 text-[17px] outline-none focus:border-ink";
   return (
     <section className="mt-20 grid grid-cols-12 gap-12 border-t rule pt-10">
-      <div className="col-span-4"><h2 className="display text-[44px]">Ariza yuborish</h2><p className="mt-3 text-[15px] text-muted">Narx, muddat va qisqa xat.</p></div>
+      <div className="col-span-4"><h2 className="display text-[44px]">{t.apply}</h2><p className="mt-3 text-[15px] text-muted">{t.applyNote}</p></div>
       <div className="col-span-8 space-y-7">
         <div className="grid grid-cols-2 gap-8">
-          <label><span className="eyebrow">Narx, so&apos;m</span><input type="number" value={price} onChange={e => setPrice(Number(e.target.value))} className={input} /></label>
-          <label><span className="eyebrow">Muddat, kun</span><input type="number" value={days} onChange={e => setDays(Number(e.target.value))} className={input} /></label>
+          <label><span className="eyebrow">{t.price}</span><input type="number" value={price} onChange={e => setPrice(Number(e.target.value))} className={input} /></label>
+          <label><span className="eyebrow">{t.deadline}</span><input type="number" value={days} onChange={e => setDays(Number(e.target.value))} className={input} /></label>
         </div>
-        <label className="block"><span className="eyebrow">Xat</span><textarea rows={3} value={letter} onChange={e => setLetter(e.target.value)} className={`${input} resize-none`} /></label>
+        <label className="block"><span className="eyebrow">{t.letter}</span><textarea rows={3} value={letter} onChange={e => setLetter(e.target.value)} className={`${input} resize-none`} /></label>
         {error && <Notice>{error}</Notice>}
-        <Button onClick={send} busy={busy}>Ariza yuborish</Button>
+        <Button onClick={send} busy={busy}>{t.apply}</Button>
       </div>
     </section>
   );
@@ -120,6 +122,8 @@ function OrderPage() {
   const { id } = useParams<{ id: string }>();
   const isNew = useSearchParams().get("new") === "1";
   const session = useSession();
+  const pt = usePT();
+  const t = pt.order;
   const { data: order, error, loading, reload } = useLoad(() => api<Order>(`/api/orders/${id}`), [id, session?.user.id], session !== undefined);
 
   if (loading && !order) return <PageLoading />;
@@ -131,15 +135,15 @@ function OrderPage() {
 
   return (
     <Container className="py-16">
-      {isNew && <div className="mb-10 max-w-xl"><Notice tone="ok">Buyurtma joylandi. AI endi portfolio asosida eng mos dizaynerlarni tanlaydi.</Notice></div>}
+      {isNew && <div className="mb-10 max-w-xl"><Notice tone="ok">{t.placed}</Notice></div>}
       <header className="grid grid-cols-12 gap-12 border-b rule pb-12">
         <div className="col-span-8 stagger">
-          <div className="flex gap-2"><span className="rounded-full bg-white/70 px-3 py-1 text-[13px] font-medium ring-1 ring-black/5">{STATUS[order.status] ?? order.status}</span>{order.isUrgentTop && <span className="rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-white">Shoshilinch</span>}</div>
+          <div className="flex gap-2"><span className="rounded-full bg-white/70 px-3 py-1 text-[13px] font-medium ring-1 ring-black/5">{pt.status.order[order.status] ?? order.status}</span>{order.isUrgentTop && <span className="rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-white">{pt.status.urgent}</span>}</div>
           <h1 className="display mt-5 text-[64px]">{title}</h1>
           <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-ink-soft">{order.rawDescription}</p>
         </div>
         <dl className="col-span-4 self-end divide-y divide-line border-y rule">
-          {[["Byudjet", som(order.budgetAmount)], ["Muddat", `${order.deadlineDays} kun`], ["Arizalar", String(order.proposalsCount)], ["Buyurtmachi", order.clientName], ["Joylangan", shortDate(order.createdAt)]].map(([k, v]) => (
+          {[[t.budget, som(order.budgetAmount)], [t.term, pt.ui.days(order.deadlineDays)], [t.count, String(order.proposalsCount)], [t.client, order.clientName], [t.posted, shortDate(order.createdAt)]].map(([k, v]) => (
             <div key={k} className="flex justify-between py-3.5"><dt className="eyebrow">{k}</dt><dd className="text-[15px]">{v}</dd></div>
           ))}
         </dl>
@@ -148,11 +152,11 @@ function OrderPage() {
       {owner && <Matches orderId={order.id} />}
       {owner && <Proposals orderId={order.id} open={order.status === "Open"} />}
       {role === "Designer" && order.status === "Open" && !order.alreadyApplied && <ProposalForm order={order} onDone={reload} />}
-      {role === "Designer" && order.alreadyApplied && <div className="mt-16 max-w-xl"><Notice tone="ok">Arizangiz yuborilgan. Buyurtmachi qabul qilsa, bitim kabinetingizda paydo bo&apos;ladi.</Notice></div>}
+      {role === "Designer" && order.alreadyApplied && <div className="mt-16 max-w-xl"><Notice tone="ok">{t.applied}</Notice></div>}
 
       {order.structuredTz && (
         <section className="mt-24">
-          <h2 className="display text-[44px]">Dizayn brifi</h2>
+          <h2 className="display text-[44px]">{t.brief}</h2>
           <div className="mt-8 max-w-[1100px]"><TechPackSheet tz={{ ...order.structuredTz, title }} reference={`FSH—${order.id.slice(0, 6).toUpperCase()}`} /></div>
         </section>
       )}

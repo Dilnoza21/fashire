@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { som } from "@/lib/format";
 import { Button, Eyebrow, Notice } from "./ui";
+import { useT, usePT } from "@/lib/i18n";
 
 type Provider = "PaymeSandbox" | "ClickSandbox";
 
@@ -13,22 +14,24 @@ export function PaymentModal({ amount, purpose, onPay, onClose }: {
   const [provider, setProvider] = useState<Provider>("PaymeSandbox");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = usePT().payModal;
+  const close = useT().common.close;
   const pay = async () => {
     setBusy(true); setError(null);
-    try { await onPay(provider); } catch (e) { setError(e instanceof Error ? e.message : "To'lov amalga oshmadi"); setBusy(false); }
+    try { await onPay(provider); } catch (e) { setError(e instanceof Error ? e.message : t.failed); setBusy(false); }
   };
   return (
     <div className="fixed inset-0 z-50 flex animate-fade items-center justify-center bg-ink/40 backdrop-blur-[2px]" onClick={onClose}>
       <div className="w-[520px] animate-rise rounded-[24px] border rule bg-white/60 bg-paper" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b rule px-8 py-4">
-          <Eyebrow className="!text-ink">Kafolatli to&apos;lov · Escrow</Eyebrow>
-          <button onClick={onClose} className="text-xl leading-none text-muted hover:text-ink" aria-label="Yopish">×</button>
+          <Eyebrow className="!text-ink">{t.title}</Eyebrow>
+          <button onClick={onClose} className="text-xl leading-none text-muted hover:text-ink" aria-label={close}>×</button>
         </div>
         <div className="px-8 py-9">
           <Eyebrow>{purpose}</Eyebrow>
           <div className="display mt-3 text-[52px] leading-none">{som(amount)}</div>
           <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">
-            Pul platformada muzlatiladi. Dizayner faqat siz ishni tasdiqlaganingizdan keyin oladi; nizo bo&apos;lsa admin hal qiladi.
+            {t.body}
           </p>
           <div className="mt-8 grid grid-cols-2 gap-3">
             {(["PaymeSandbox", "ClickSandbox"] as const).map(p => (
@@ -40,8 +43,8 @@ export function PaymentModal({ amount, purpose, onPay, onClose }: {
             ))}
           </div>
           {error && <div className="mt-6"><Notice>{error}</Notice></div>}
-          <Button variant="accent" className="mt-8 h-14 w-full" onClick={pay} busy={busy}>To&apos;lash · {som(amount)}</Button>
-          <p className="eyebrow mt-4 text-center !text-[10px]">Demo rejim · haqiqiy pul yechilmaydi</p>
+          <Button variant="accent" className="mt-8 h-14 w-full" onClick={pay} busy={busy}>{t.pay(som(amount))}</Button>
+          <p className="eyebrow mt-4 text-center !text-[10px]">{t.demo}</p>
         </div>
       </div>
     </div>
