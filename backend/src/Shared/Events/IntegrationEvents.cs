@@ -18,7 +18,8 @@ public sealed record ContractApprovedEvent(
     decimal DesignerNetAmount,
     string OrderTitle,
     string? PreviewUrl,
-    IReadOnlyList<string> Tags) : INotification;
+    IReadOnlyList<string> Tags,
+    long? PerceptualHash = null) : INotification;
 
 /// <summary>Raised when an escrow contract is refunded to the client (dispute resolved for client).</summary>
 public sealed record ContractRefundedEvent(Guid ContractId, Guid OrderId, Guid ClientId, decimal Amount) : INotification;

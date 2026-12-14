@@ -28,6 +28,7 @@ public sealed class AddVerifiedWorkHandler(DbContext db) : INotificationHandler<
             IsVerifiedWork = true,
             SourceContractId = e.ContractId,
             AiSource = "contract",
+            PerceptualHash = e.PerceptualHash,
         };
         // The order title + tags describe the verified work; it counts 2× in the designer's style summary.
         item.SetStyle(KeywordAiAssistant.InferStyle(e.OrderTitle, e.Tags));

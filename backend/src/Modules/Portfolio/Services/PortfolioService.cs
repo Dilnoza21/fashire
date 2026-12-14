@@ -1,3 +1,4 @@
+using Fashire.Modules.Portfolio.Imaging;
 using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
@@ -29,10 +30,12 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IJobSch
         using var ms = new MemoryStream();
         await file.Content.CopyToAsync(ms, ct);
         var bytes = ms.ToArray();
+        var hash = await ImageHashService.TryComputeAsync(bytes, ct);
 
         var item = new PortfolioItem
         {
             DesignerId = designerId, Title = title.Trim(), Description = description?.Trim() ?? "", AiStatus = AiTaggingStatus.Pending,
+            PerceptualHash = hash is null ? null : ImageHashService.ToStored(hash.Value),
         };
         var ext = Path.GetExtension(file.FileName) is { Length: > 0 and <= 5 } e ? e.ToLowerInvariant() : ".jpg";
         item.ImageKey = $"portfolio/{designerId:N}/{item.Id:N}{ext}";

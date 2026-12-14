@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Fashire.Host.Api.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261214012522_HackathonFashionAi")]
+    [Migration("20261214013206_HackathonFashionAi")]
     partial class HackathonFashionAi
     {
         /// <inheritdoc />
@@ -182,6 +182,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<long?>("DeliverableHash")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("DesignerId")
                         .HasColumnType("uuid");
 
@@ -198,6 +201,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<string>("OriginalDeliverableUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OriginalityWarningJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("PreviewStatus")
                         .IsRequired()
@@ -571,6 +577,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
 
                     b.Property<bool>("IsVerifiedWork")
                         .HasColumnType("boolean");
+
+                    b.Property<long?>("PerceptualHash")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid?>("SourceContractId")
                         .HasColumnType("uuid");

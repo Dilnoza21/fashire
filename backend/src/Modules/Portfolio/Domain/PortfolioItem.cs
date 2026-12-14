@@ -22,6 +22,8 @@ public class PortfolioItem : BaseEntity
     /// <summary>True when the work was completed and paid through platform escrow ("Tasdiqlangan amaliy ish").</summary>
     public bool IsVerifiedWork { get; set; }
     public Guid? SourceContractId { get; set; }
+    /// <summary>64-bit perceptual hash (dHash) of the image, for originality checks of deliverables.</summary>
+    public long? PerceptualHash { get; set; }
     /// <summary>Vision AI style profile (<see cref="StyleProfile"/>) as jsonb.</summary>
     public string? StyleProfileJson { get; set; }
 

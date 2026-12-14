@@ -38,6 +38,10 @@ public class Contract : BaseEntity
     public ContractStatus Status { get; set; } = ContractStatus.AwaitingFunding;
 
     public PreviewStatus PreviewStatus { get; set; } = PreviewStatus.None;
+    /// <summary>64-bit perceptual hash (dHash) of the delivered image; null for non-image files.</summary>
+    public long? DeliverableHash { get; set; }
+    /// <summary>Set when the deliverable looks like another designer's work (<c>OriginalityWarning</c> JSON). Informational, never blocks.</summary>
+    public string? OriginalityWarningJson { get; set; }
     public string? WatermarkedPreviewUrl { get; set; }
     public string? WatermarkedPreviewKey { get; set; }
     /// <summary>Object key in the private bucket. Never exposed directly – only as a presigned URL after approval.</summary>
@@ -76,6 +80,8 @@ public class Contract : BaseEntity
         DeliverableContentType = contentType;
         WatermarkedPreviewKey = null;
         WatermarkedPreviewUrl = null;
+        DeliverableHash = null;
+        OriginalityWarningJson = null;
         PreviewStatus = PreviewStatus.Processing;
         SubmittedAt = now;
         AutoReleaseAt = null;
