@@ -17,9 +17,15 @@ namespace Fashire.Host.Api.Seed;
 /// First-run demo data: 1 admin, 2 designers (one PRO), 2 clients, 3 open orders (one "SHOSHILINCH/Top"), a few portfolio works.
 /// Idempotent: does nothing if any user exists.
 /// </summary>
-public sealed class DatabaseSeeder(DbContext db, IFileStorage storage, ILogger<DatabaseSeeder> logger)
+public sealed class DatabaseSeeder(DbContext db, IFileStorage storage, FashionShowcaseSeeder showcase, ILogger<DatabaseSeeder> logger)
 {
     public async Task SeedAsync(CancellationToken ct)
+    {
+        await SeedBaseAsync(ct);
+        await showcase.SeedAsync(ct);
+    }
+
+    private async Task SeedBaseAsync(CancellationToken ct)
     {
         if (await db.Set<User>().AnyAsync(ct)) return;
         var now = DateTime.UtcNow;

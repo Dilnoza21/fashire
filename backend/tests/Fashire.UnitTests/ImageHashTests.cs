@@ -70,6 +70,17 @@ public class ImageHashTests
     }
 
     [Fact]
+    public async Task Flat_images_get_no_hash_so_blank_pages_never_match_each_other()
+    {
+        using var red = new Image<Rgba32>(300, 200, Color.Red);
+        using var blue = new Image<Rgba32>(300, 200, Color.Blue);
+        Assert.Null(await ImageHashService.TryComputeAsync(await Png(red)));
+        Assert.Null(ImageHashService.ComputeComparable(blue));
+        using var design = Design(10);
+        Assert.NotNull(ImageHashService.ComputeComparable(design));
+    }
+
+    [Fact]
     public async Task Non_images_have_no_hash_and_storage_round_trips()
     {
         Assert.Null(await ImageHashService.TryComputeAsync("%PDF-1.7 lekala"u8.ToArray()));

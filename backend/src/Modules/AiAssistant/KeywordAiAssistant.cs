@@ -153,7 +153,8 @@ public sealed partial class KeywordAiAssistant : IAiAssistant
         var parts = new List<string>();
         var garment = tz.TechPack?.GarmentType;
         if (c.GarmentWorks > 0 && garment is not null) parts.Add($"Portfolioda {c.GarmentWorks} ta \"{garment}\"ga yaqin ishi bor");
-        var skills = c.MatchedSkills.Where(s => !s.StartsWith('#')).ToList();
+        var garmentKey = FashionVocabulary.GarmentKey(garment);
+        var skills = c.MatchedSkills.Where(s => !s.StartsWith('#') && s != garmentKey).ToList();
         if (skills.Count > 0)
         {
             var verified = c.VerifiedRelevantWorks > 0 ? $", {c.VerifiedRelevantWorks} tasi platformada tasdiqlangan" : "";
