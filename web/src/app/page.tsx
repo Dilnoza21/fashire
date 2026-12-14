@@ -13,6 +13,7 @@ import { ProjectSheet } from "@/components/project-sheet";
 import { SatinWave } from "@/components/satin-wave";
 import { EscrowTag, HangTag } from "@/components/hang-tag";
 import { AmbientToggle, Crossfade, Filmstrip, useAmbient } from "@/components/hero-reel";
+import { AiSearch } from "@/components/ai-search";
 
 const CATEGORIES: { key: WorkFilter; img: string }[] = [
   { key: "lekala", img: "/images/cat-lekala.jpg" },
@@ -118,6 +119,8 @@ export default function Home() {
         </Container>
         <div className="absolute inset-x-0 bottom-8"><Filmstrip images={reel} running={ambient.running} /></div>
       </section>
+
+      <AiSearch />
 
       <section>
         <Container className="pb-24 pt-10">

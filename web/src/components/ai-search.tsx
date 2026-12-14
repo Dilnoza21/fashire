@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Search, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import type { DesignerCard } from "@/lib/types";
@@ -188,7 +188,7 @@ export function AiSearch() {
             <div className="flex animate-fade items-center gap-6 rounded-[24px] bg-white/70 px-7 py-6 ring-1 ring-black/5">
               <Sparkles size={20} className="ai-pulse shrink-0 text-accent" aria-hidden />
               {c.steps.map((s, i) => (
-                <span key={s} className={`text-[15px] transition-colors duration-300 ${i < step ? "text-ink" : i === step ? "font-medium text-accent" : "text-muted"}`}>{i < step ? "✓ " : ""}{s}</span>
+                <span key={s} className={`inline-flex items-center gap-1.5 text-[15px] transition-colors duration-300 ${i < step ? "text-ink" : i === step ? "font-medium text-accent" : "text-muted"}`}>{i < step && <Check size={15} strokeWidth={2.2} className="text-ok" aria-hidden />}{s}</span>
               ))}
             </div>
           )}
