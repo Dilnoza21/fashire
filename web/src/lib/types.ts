@@ -82,3 +82,5 @@ export interface ChatMessage {
 export interface SendMessageResult { message: ChatMessage; delivered: boolean; warning: string | null; violationCount: number; mutedUntil: string | null }
 
 export interface AdminUser { id: string; phoneNumber: string; fullName: string; role: Role; isPro: boolean }
+
+export interface ConversationInfo { peerId: string; peerName: string; orderTitle: string; contract: Contract | null }

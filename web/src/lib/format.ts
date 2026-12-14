@@ -22,3 +22,9 @@ const WORK_LABELS: Record<string, string> = {
 export const workLabel = (w: string) => WORK_LABELS[w] ?? w;
 
 export const capitalize = (s: string | null | undefined) => (s ? s[0].toUpperCase() + s.slice(1) : "—");
+
+const BLOCK_REASONS: Record<string, string> = {
+  phone: "telefon raqam", card: "karta raqami", username: "Telegram/Instagram", telegram: "Telegram havolasi",
+  link: "havola", email: "elektron pochta", messenger: "messenjer manzili", spelled_phone: "so'z bilan yozilgan raqam",
+};
+export const blockReason = (r: string | null) => (r ? BLOCK_REASONS[r] ?? r : "kontakt ma'lumoti");
