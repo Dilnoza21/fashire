@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Fashire.Shared.csproj" />
+    <ProjectReference Include="..\Identity\Fashire.Modules.Identity.csproj" />
+    <ProjectReference Include="..\AiAssistant\Fashire.Modules.AiAssistant.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+</Project>

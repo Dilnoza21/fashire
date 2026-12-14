@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\AiAssistant\Fashire.Modules.AiAssistant.csproj" />
+    <ProjectReference Include="..\Modules\Billing\Fashire.Modules.Billing.csproj" />
+    <ProjectReference Include="..\Modules\Chat\Fashire.Modules.Chat.csproj" />
+    <ProjectReference Include="..\Modules\Contracts\Fashire.Modules.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Fashire.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Jobs\Fashire.Modules.Jobs.csproj" />
+    <ProjectReference Include="..\Modules\Portfolio\Fashire.Modules.Portfolio.csproj" />
+    <ProjectReference Include="..\Shared\Fashire.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
+    <PackageReference Include="Minio" Version="7.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

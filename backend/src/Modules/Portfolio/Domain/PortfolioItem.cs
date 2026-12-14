@@ -1,0 +1,35 @@
+using Fashire.Shared.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Fashire.Modules.Portfolio.Domain;
+
+public class PortfolioItem : BaseEntity
+{
+    public Guid DesignerId { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string ImageUrl { get; set; } = "";
+    public string? ImageKey { get; set; }
+    public List<string> AiTags { get; set; } = [];
+    public string? AiSource { get; set; }
+    /// <summary>True when the work was completed and paid through platform escrow ("Tasdiqlangan amaliy ish").</summary>
+    public bool IsVerifiedWork { get; set; }
+    public Guid? SourceContractId { get; set; }
+}
+
+internal sealed class PortfolioItemConfiguration : IEntityTypeConfiguration<PortfolioItem>
+{
+    public void Configure(EntityTypeBuilder<PortfolioItem> b)
+    {
+        b.ToTable("portfolio_items");
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.Description).HasMaxLength(2000);
+        b.Property(x => x.ImageUrl).HasMaxLength(1000);
+        b.Property(x => x.ImageKey).HasMaxLength(500);
+        b.Property(x => x.AiSource).HasMaxLength(100);
+        b.Property(x => x.AiTags).HasColumnType("jsonb");
+        b.HasIndex(x => x.DesignerId);
+        b.HasIndex(x => x.SourceContractId).IsUnique().HasFilter("\"SourceContractId\" IS NOT NULL");
+    }
+}

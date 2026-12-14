@@ -1,0 +1,34 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Host.Api/">
+    <Project Path="src/Host.Api/Fashire.Host.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/AiAssistant/">
+    <Project Path="src/Modules/AiAssistant/Fashire.Modules.AiAssistant.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Billing/">
+    <Project Path="src/Modules/Billing/Fashire.Modules.Billing.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Chat/">
+    <Project Path="src/Modules/Chat/Fashire.Modules.Chat.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Contracts/">
+    <Project Path="src/Modules/Contracts/Fashire.Modules.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Fashire.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Jobs/">
+    <Project Path="src/Modules/Jobs/Fashire.Modules.Jobs.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Portfolio/">
+    <Project Path="src/Modules/Portfolio/Fashire.Modules.Portfolio.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/Fashire.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fashire.UnitTests/Fashire.UnitTests.csproj" />
+  </Folder>
+</Solution>

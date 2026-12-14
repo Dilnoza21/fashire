@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Fashire.Shared.csproj" />
+    <ProjectReference Include="..\Identity\Fashire.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Jobs\Fashire.Modules.Jobs.csproj" />
+    <ProjectReference Include="..\Contracts\Fashire.Modules.Contracts.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+</Project>

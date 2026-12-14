@@ -1,0 +1,65 @@
+using Fashire.Modules.AiAssistant;
+using Fashire.Modules.Identity.Domain;
+using Fashire.Modules.Portfolio.Domain;
+using Fashire.Shared.Results;
+using Fashire.Shared.Storage;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fashire.Modules.Portfolio.Services;
+
+public sealed record PortfolioItemDto(Guid Id, Guid DesignerId, string Title, string Description, string ImageUrl,
+    IReadOnlyList<string> AiTags, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt);
+
+public sealed record UploadFile(Stream Content, string FileName, string ContentType, long Length);
+
+public sealed class PortfolioService(DbContext db, IFileStorage storage, IAiAssistant ai)
+{
+    public const long MaxImageBytes = 10 * 1024 * 1024;
+    private static readonly string[] AllowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
+
+    public async Task<Result<PortfolioItemDto>> UploadAsync(Guid designerId, UploadFile file, string title, string? description, CancellationToken ct)
+    {
+        if (!await db.Set<DesignerProfile>().AnyAsync(p => p.UserId == designerId, ct)) return Error.Forbidden("Faqat dizaynerlar uchun");
+        if (string.IsNullOrWhiteSpace(title)) return Error.Validation("title_required", "Sarlavha kiriting");
+        if (!AllowedTypes.Contains(file.ContentType.ToLowerInvariant())) return Error.Validation("invalid_file", "Faqat rasm: JPG, PNG, WEBP, GIF");
+        if (file.Length is <= 0 or > MaxImageBytes) return Error.Validation("file_too_large", "Rasm hajmi 10 MB dan oshmasin");
+
+        using var ms = new MemoryStream();
+        await file.Content.CopyToAsync(ms, ct);
+        var bytes = ms.ToArray();
+
+        var item = new PortfolioItem { DesignerId = designerId, Title = title.Trim(), Description = description?.Trim() ?? "" };
+        var ext = Path.GetExtension(file.FileName) is { Length: > 0 and <= 5 } e ? e.ToLowerInvariant() : ".jpg";
+        item.ImageKey = $"portfolio/{designerId:N}/{item.Id:N}{ext}";
+        await storage.UploadAsync(Buckets.PublicPreviews, item.ImageKey, new MemoryStream(bytes), file.ContentType, ct);
+        item.ImageUrl = storage.GetPublicUrl(Buckets.PublicPreviews, item.ImageKey);
+
+        var tags = await ai.TagImageAsync(bytes, file.ContentType.ToLowerInvariant(), item.Title, item.Description, ct);
+        item.AiTags = tags.Tags.ToList();
+        item.AiSource = tags.Source;
+        if (string.IsNullOrWhiteSpace(item.Description)) item.Description = tags.Description;
+
+        db.Add(item);
+        await db.SaveChangesAsync(ct);
+        return ToDto(item);
+    }
+
+    public async Task<List<PortfolioItemDto>> GetByDesignerAsync(Guid designerId, CancellationToken ct) =>
+        (await db.Set<PortfolioItem>().AsNoTracking().Where(p => p.DesignerId == designerId)
+            .OrderByDescending(p => p.IsVerifiedWork).ThenByDescending(p => p.CreatedAt).ToListAsync(ct))
+        .Select(ToDto).ToList();
+
+    public async Task<Result> DeleteAsync(Guid designerId, Guid itemId, CancellationToken ct)
+    {
+        var item = await db.Set<PortfolioItem>().FirstOrDefaultAsync(p => p.Id == itemId, ct);
+        if (item is null) return Error.NotFound("Portfolio ishi");
+        if (item.DesignerId != designerId) return Error.Forbidden();
+        if (item.IsVerifiedWork) return Error.Conflict("verified_locked", "Tasdiqlangan amaliy ishni o'chirib bo'lmaydi");
+        db.Remove(item);
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public static PortfolioItemDto ToDto(PortfolioItem p) =>
+        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.IsVerifiedWork, p.SourceContractId, p.CreatedAt);
+}
