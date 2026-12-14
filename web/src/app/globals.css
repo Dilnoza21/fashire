@@ -51,6 +51,10 @@
   .link-underline { background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px; background-position: 0 100%;
     background-repeat: no-repeat; transition: background-size 0.35s ease; }
   .link-underline:hover { background-size: 100% 1px; }
+  /* Work imagery: warm monochrome at rest, full colour on hover — keeps mixed portfolios calm and editorial. */
+  .work-img { filter: grayscale(1) sepia(0.14) contrast(0.94) brightness(1.04); mix-blend-mode: multiply;
+    transition: filter 0.8s ease, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  .group:hover .work-img, .work-img:hover { filter: none; mix-blend-mode: normal; }
   .stagger > * { animation: var(--animate-rise); }
   .stagger > *:nth-child(2) { animation-delay: 90ms; }
   .stagger > *:nth-child(3) { animation-delay: 180ms; }
