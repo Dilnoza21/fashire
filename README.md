@@ -18,6 +18,7 @@ Clients (sewing factories, clothing brands, shops) post jobs. Designers (pattern
 
 ## Contents
 
+- [Hakaton demo](#hakaton-demo)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
@@ -29,6 +30,38 @@ Clients (sewing factories, clothing brands, shops) post jobs. Designers (pattern
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
+
+---
+
+## Hakaton demo
+
+**Ishga tushirish** (API kalitisiz ham to'liq ishlaydi — barcha AI funksiyalarida kalit so'zga asoslangan zaxira rejim bor):
+
+```bash
+docker compose up -d                                   # PostgreSQL, Redis, MinIO
+cd backend && dotnet run --project src/Host.Api        # migratsiya + demo ma'lumotlar avtomatik
+cd ../scripts && npm install && node e2e-smoke.mjs --demo
+```
+
+Claude bilan ishlatish uchun API'ni `Ai__AnthropicApiKey=<kalit>` muhit o'zgaruvchisi bilan ishga tushiring.
+
+**Demo ssenariy (≈60 soniya):**
+1. Buyurtmachi ("Ipak Yo'li" fabrikasi) bitta gap yozadi: *"Ayollar uchun kuzgi palto, oversize siluet, 42–52 o'lchamlar, 50 dona partiya. Lekala va gradatsiya kerak, texnologik karta bilan."*
+2. `POST /api/orders/generate-tz` → **tech pack qoralamasi**: kiyim turi, siluet, o'lchamlar, partiya, kerakli ishlar, murakkablik, bozor narxi taxmini va dizayner aniqlashtirishi kerak bo'lgan bandlar. Ixtiyoriy referens rasm (eskiz/foto) ham beriladi.
+3. Buyurtma yaratiladi → `GET /api/orders/{id}/matches` → **eng mos 3 dizayner**: 0–100 ball, o'zbekcha sabab, mos ko'nikmalar va ish rasmlari. Ustki kiyim konstruktori Nodira Yusupova 1-o'rinda.
+4. Dizayner profilida **uslub xulosasi** (uslub kalit so'zlari, kiyim turlari, texnikalar).
+5. (To'liq E2E'da) dizayner boshqa dizaynerning ishini nusxalab topshirsa, mijoz va admin **"nusxa bo'lishi mumkin" ogohlantirishini** ko'radi.
+
+**AI funksiyalari va nega ularni Excel yoki Telegram bilan qilib bo'lmaydi:**
+
+| Funksiya | Nima qiladi | Nega Excel/Telegram'da bo'lmaydi |
+|---|---|---|
+| **Tech pack qoralamasi** | Oddiy matn (va referens rasm) → kiyim turi, siluet, matolar, o'lchamlar, partiya, konstruktiv detallar, kerakli ishlar, murakkablik, narx taxmini, yetishmayotgan ma'lumotlar | Telegram'da mijoz "palto kerak" deb yozadi va dizayner 10 ta savol beradi; bu yerda AI moda tilida tuzilgan TZ beradi va o'ylab topmasdan nimasi yetishmasligini aytadi |
+| **Uslub profili (Vision AI)** | Har bir portfolio rasmidan ish turi, kiyim turi, siluet, uslub va texnikalarni aniqlaydi; dizayner bo'yicha xulosa (tasdiqlangan ishlar 2×) | Excel'da dizaynerning "uslubi" yo'q — faqat u o'zi yozgan so'zlar bor; bu yerda uslub haqiqiy ishlaridan va platformada tasdiqlangan buyurtmalaridan olinadi |
+| **Dizayner moslashtirish** | Buyurtmaning tech packi bilan har bir dizaynerning haqiqiy portfoliosini solishtiradi, AI esa top 3 ni sabablari bilan tanlaydi | Telegram kanalida eng baland ovozli dizayner yutadi; bu yerda aynan shu kiyim turi va ish turi bo'yicha isbotlangan tajriba yutadi |
+| **Originallik tekshiruvi** | Topshirilgan rasmning perceptual hashini platformadagi boshqa dizaynerlarning barcha ishlari bilan solishtiradi (o'lcham o'zgarsa yoki suv belgisi qo'yilsa ham taniydi) | Nusxa ko'chirilgan lekala yoki eskizni ko'z bilan minglab ishlar orasidan topib bo'lmaydi; bu yerda pul o'tkazilishidan oldin avtomatik ogohlantirish chiqadi |
+
+**API kalitisiz (zaxira rejim):** tech pack, uslub profili va moslashtirish kalit so'z va qoidalar bilan ishlaydi; referens rasm va portfolio rasmlari mazmuni tahlil qilinmaydi (faqat sarlavha/tavsif matni). Originallik tekshiruvi AI'ga bog'liq emas, har doim ishlaydi.
 
 ---
 
@@ -189,11 +222,11 @@ All endpoints are documented in Swagger. Errors use `application/problem+json` w
 | Area | Endpoints |
 |---|---|
 | **Auth** | `POST /api/auth/send-otp` · `POST /api/auth/verify-otp` · `POST /api/auth/demo-login` · `POST /api/auth/refresh` · `POST /api/auth/logout` · `GET /api/auth/me` |
-| **Designers** | `GET /api/designers` (promoted → PRO → skill → rating) · `GET /api/designers/{id}` · `GET /api/designers/{id}/reviews` · `PUT /api/designers/me` |
+| **Designers** | `GET /api/designers` (promoted → PRO → skill → rating) · `GET /api/designers/{id}` (with AI style summary) · `GET /api/designers/{id}/reviews` · `PUT /api/designers/me` |
 | **Portfolio** | `POST /api/portfolio` (multipart, AI tags in the background) · `GET /api/portfolio/designer/{id}` · `GET /api/portfolio/my` · `DELETE /api/portfolio/{id}` |
-| **Orders** | `POST /api/orders/generate-tz` · `POST /api/orders` (`makeUrgentTop`, `topDurationDays` 7/14) · `GET /api/orders` (feed, urgent first) · `GET /api/orders/my` · `GET /api/orders/{id}` · `POST /api/orders/{id}/boost-top` (`durationDays`) · `POST /api/orders/{id}/cancel` |
+| **Orders** | `POST /api/orders/generate-tz` (tech pack draft; optional `imageBase64` + `imageContentType` reference) · `GET /api/orders/{id}/matches` (AI top 3 designers; order owner / admin) · `POST /api/orders` (`makeUrgentTop`, `topDurationDays` 7/14) · `GET /api/orders` (feed, urgent first) · `GET /api/orders/my` · `GET /api/orders/{id}` · `POST /api/orders/{id}/boost-top` (`durationDays`) · `POST /api/orders/{id}/cancel` |
 | **Proposals** | `POST /api/orders/{id}/proposals` · `GET /api/orders/{id}/proposals` (PRO first) · `GET /api/proposals/my` · `POST /api/proposals/{id}/accept` → contract · `POST /api/proposals/{id}/reject` |
-| **Contracts** | `GET /api/contracts/my` · `GET /api/contracts/{id}` · `POST …/fund` · `POST …/submit` (multipart) · `POST …/approve` · `POST …/review` (1–5 stars) · `POST …/dispute` · `GET …/deliverable` (presigned URL) |
+| **Contracts** | `GET /api/contracts/my` · `GET /api/contracts/{id}` (incl. `originalityWarning`) · `POST …/fund` · `POST …/submit` (multipart) · `POST …/approve` · `POST …/review` (1–5 stars) · `POST …/dispute` · `GET …/deliverable` (presigned URL) |
 | **Chat** | `GET /api/chat/conversations` · `GET /api/chat/presence?userIds=` · `GET /api/chat/{orderId}/messages?peerId=` · `POST /api/chat/messages` (REST fallback) |
 | **Billing** | `GET /api/billing/pricing` · `POST /api/billing/pro` · `POST /api/billing/designer-boost` (`durationDays`) · `POST /api/billing/withdraw` · `GET /api/billing/transactions` |
 | **Provider callbacks** | `POST /api/billing/payme` (Payme Merchant API) · `POST /api/billing/click/prepare` · `POST /api/billing/click/complete` |
@@ -281,13 +314,15 @@ Prices are allowed: `1 500 000 so'm`, `2.000.000`, `1500000 сум`. The third v
 ## Testing
 
 ```bash
-# Unit tests (73): Anti-Leak, commission, escrow state machine, proposal limits, mutes, watermark + decoder hardening,
-# AI fallback, Click signatures, Payme auth, IP allow-list, ratings, ad pricing
+# Unit tests (99): Anti-Leak, commission, escrow state machine, proposal limits, mutes, watermark + decoder hardening,
+# AI fallback, tech pack, style profile, designer match scoring, perceptual hash, Click signatures, Payme auth,
+# IP allow-list, ratings, ad pricing
 cd backend && dotnet test
 
-# End-to-end against a running API (Development mode): 44 checks, safe to re-run
+# End-to-end against a running API (Development mode): 53 checks, safe to re-run
 cd scripts && npm install
 node e2e-smoke.mjs                      # or: node e2e-smoke.mjs http://localhost:5000
+node e2e-smoke.mjs --demo               # only the hackathon demo (tech pack → order → AI matches)
 
 # Payme / Click callbacks against a second API instance that has (test) merchant keys
 #   start it with: Urls=http://localhost:5001 Payments__Payme__MerchantId=test-merchant Payments__Payme__SecretKey=payme-test-key
@@ -295,7 +330,7 @@ node e2e-smoke.mjs                      # or: node e2e-smoke.mjs http://localhos
 node payment-callbacks.mjs http://localhost:5001      # 27 checks
 ```
 
-The E2E script walks the full happy path: OTP sign-up → refresh-token rotation and logout → SignalR connections and presence → AI TZ → order with a 14-day Top boost → proposals (PRO first) → blocked phone, Telegram and card messages (REST and hub) → a real-time hub message (latency measured) → portfolio upload tagged by the background job → escrow funding (`ContractUpdated` pushed) → submit, with the preview built by a Hangfire job → approval with a 5% commission → designer balance → Verified Work → presigned original → rating. It then runs a dispute that the admin refunds, buys a 14-day designer boost, checks the admin finance stats, and measures REST latency.
+The E2E script starts with the hackathon demo (AI tech pack → order → AI designer matches → style summary), then walks the full happy path: OTP sign-up → refresh-token rotation and logout → SignalR connections and presence → AI TZ → order with a 14-day Top boost → proposals (PRO first) → blocked phone, Telegram and card messages (REST and hub) → a real-time hub message (latency measured) → portfolio upload tagged by the background job → escrow funding (`ContractUpdated` pushed) → submit, with the preview built by a Hangfire job → approval with a 5% commission → designer balance → Verified Work → presigned original → rating. It then runs a dispute in which the designer delivers a copy of another designer's work (originality warning for the client and the admin) and the admin refunds, buys a 14-day designer boost, checks the admin finance stats, and measures REST latency.
 
 Measured on a laptop (Docker infrastructure, API in Development): hub message delivery **≈ 20 ms** (target < 1 s), REST average **≈ 6 ms**, p95 **≈ 8 ms** (target < 300 ms). This is a single-user smoke measurement, not a load test.
 
@@ -315,12 +350,13 @@ Measured on a laptop (Docker infrastructure, API in Development): hub message de
 - [x] Backend: auth with refresh tokens, portfolio + AI tags, orders + AI TZ, proposals, Anti-Leak chat, escrow + watermark, commission, PRO/boosts (7/14 days), disputes, ratings, Hangfire jobs, seed data
 - [x] Payme Merchant API and Click SHOP-API callbacks, Redis SignalR backplane and presence, API Dockerfile
 - [x] Unit tests, E2E smoke test (REST + SignalR), payment callback test
+- [x] Fashion AI: tech pack drafts (text + reference image), Vision style profiles, AI designer matching, originality check (perceptual hash)
 - [ ] **Web** (Next.js 15): login with demo buttons, client cabinet (AI TZ, Top checkbox, proposals, payment modal, chat, approve/dispute), public designer portfolio, admin panel
 - [ ] **Mobile** (Flutter): order feed, proposals, chat with Anti-Leak banner, work upload, portfolio, PRO/boost purchase
 - [ ] Production hardening: rate limiting, real payouts (withdrawal is sandbox), Payme/Click fiscalization data, a load test, ImageSharp upgrade (see below)
 
 ## Notes and licenses
 
-- Third-party licenses: **SixLabors.ImageSharp** uses the Six Labors Split License (free for open source and for companies under USD 1M annual revenue). The project stays on **3.1.12** because 3.2+ needs a license key at build time. The known 3.1.x advisories are all in code paths the API never runs: TIFF is never decoded or encoded, ICC metadata is skipped, and HistogramEqualization is unused (see `WatermarkService.SafeDecoder` and `Directory.Build.props`). Upgrade once a license decision is made. **MinIO** is AGPLv3. **MediatR** is pinned to 12.x (Apache-2.0).
+- Third-party licenses: **SixLabors.ImageSharp** uses the Six Labors Split License (free for open source and for companies under USD 1M annual revenue). The project stays on **3.1.12** because 3.2+ needs a license key at build time. The known 3.1.x advisories are all in code paths the API never runs: TIFF is never decoded or encoded, ICC metadata is skipped, and HistogramEqualization is unused (see `backend/src/Modules/Portfolio/Imaging/SafeImageDecoding.cs` and `Directory.Build.props`). Upgrade once a license decision is made. **MinIO** is AGPLv3. **MediatR** is pinned to 12.x (Apache-2.0).
 - When Claude declines a request or the API fails, the AI module falls back to keyword rules, so the platform never blocks on AI.
 - Personal data stays in the deployment's own PostgreSQL and MinIO. For production, host them in Uzbekistan as required by the *Law on Personal Data* (see the TZ in `docs/`).
