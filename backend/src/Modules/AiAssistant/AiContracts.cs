@@ -11,14 +11,39 @@ public sealed record StructuredTz(
     int? SuggestedDeadlineDays,
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> OpenQuestions,
-    string Source);
+    string Source,
+    TechPackDraft? TechPack = null);
+
+/// <summary>Fabric line of a tech pack draft. Purpose: "asosiy mato" | "astar" | "dublerin" | "qo'shimcha mato".</summary>
+public sealed record FabricSpec(string Name, string? Composition, string Purpose);
+
+/// <summary>
+/// Fashion-specific tech pack draft built from the client's text (and optional reference image).
+/// Unknown values are null and listed in MissingInfo; nothing is invented.
+/// </summary>
+public sealed record TechPackDraft(
+    string? GarmentType,
+    string? TargetGroup,
+    string? Silhouette,
+    IReadOnlyList<FabricSpec> Fabrics,
+    string? SizeRange,
+    int? Quantity,
+    IReadOnlyList<string> ConstructionDetails,
+    IReadOnlyList<string> RequiredWork,
+    string Complexity,
+    string ComplexityReason,
+    decimal? EstimatedPriceUzsMin,
+    decimal? EstimatedPriceUzsMax,
+    string PriceReasoning,
+    IReadOnlyList<string> MissingInfo);
 
 public sealed record ImageTagResult(IReadOnlyList<string> Tags, string Description, string Source);
 
 /// <summary>Adapter for AI providers. Implementations must never throw for "AI unavailable": fall back instead.</summary>
 public interface IAiAssistant
 {
-    Task<StructuredTz> GenerateTzAsync(string rawText, CancellationToken ct = default);
+    /// <param name="image">Optional reference image (sketch or sample photo); the AI reads silhouette, details and garment type from it.</param>
+    Task<StructuredTz> GenerateTzAsync(string rawText, byte[]? image = null, string? contentType = null, CancellationToken ct = default);
     Task<ImageTagResult> TagImageAsync(byte[] image, string contentType, string? title, string? description, CancellationToken ct = default);
 }
 

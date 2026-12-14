@@ -13,8 +13,9 @@ namespace Fashire.Host.Api.Controllers;
 [Tags("3. Orders & Proposals")]
 public sealed class OrdersController(OrderService orders, ProposalService proposals, ICurrentUser me) : ControllerBase
 {
-    /// <summary>AI: turns free text into a structured TZ (deliverables, files, budget, deadline, tags, open questions).</summary>
-    [HttpPost("generate-tz"), Authorize(Roles = Roles.Client)]
+    /// <summary>AI: free text (+ optional base64 reference image) → structured TZ with a fashion tech pack draft
+    /// (garment, silhouette, fabrics, sizes, quantity, construction details, required work, complexity, price estimate, missing info).</summary>
+    [HttpPost("generate-tz"), Authorize(Roles = Roles.Client), RequestSizeLimit(8 * 1024 * 1024)]
     public async Task<ActionResult> GenerateTz(GenerateTzRequest req, CancellationToken ct) => (await orders.GenerateTzAsync(req, ct)).ToActionResult();
 
     /// <summary>Creates an order. makeUrgentTop=true pins it as SHOSHILINCH: 29 000 so'm / 7 days or 58 000 / 14 days (topDurationDays).</summary>

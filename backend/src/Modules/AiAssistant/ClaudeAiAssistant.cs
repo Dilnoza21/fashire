@@ -16,52 +16,63 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
     private readonly AnthropicClient _client = new() { ApiKey = options.Value.AnthropicApiKey };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private const string TzSystem =
+    private static readonly string PriceGuide = string.Join(", ",
+        FashionVocabulary.BasePriceUzs.Select(kv => $"{kv.Key} ~{KeywordAiAssistant.Som(kv.Value)}"));
+
+    private static readonly string TzSystem =
         "Siz O'zbekistondagi moda dizaynerlari frilans platformasining yordamchisisiz. Buyurtmachi oddiy tilda (o'zbek yoki rus) " +
         "nima kerakligini yozadi. Siz undan dizayner uchun aniq texnik topshiriq (TZ) tuzasiz. Barcha matnlarni o'zbek tilida (lotin) yozing. " +
         "Matnda yo'q narsani o'ylab topmang: noma'lum byudjet yoki muddat uchun null qaytaring va savolni openQuestions ga qo'shing. " +
-        "Byudjet so'mda. Teglarni faqat ushbu ro'yxatdan tanlang: ";
+        "Byudjet so'mda. Bundan tashqari techPack (tech pack qoralamasi) ni to'ldiring: kiyim turi (masalan \"ayollar paltosi\"), " +
+        "kim uchun (ayollar / erkaklar / bolalar / uniseks), siluet, matolar (nomi, tarkibi, vazifasi: asosiy mato / astar / dublerin / qo'shimcha mato), o'lchamlar oralig'i, " +
+        "partiya hajmi, konstruktiv detallar (yoqa, yeng, cho'ntak, zastyojka, tikuv turlari), kerakli ishlar, murakkablik va narx taxmini. " +
+        "QAT'IY QOIDA: matnda yoki rasmda yo'q narsani o'ylab topmang. Noma'lum maydonga null (ro'yxat uchun bo'sh ro'yxat) qaytaring " +
+        "va uni missingInfo ga dizayner aniqlashtirishi kerak bo'lgan band sifatida yozing (masalan \"O'lchamlar jadvali berilmagan\", \"Mato tanlanmagan\"). " +
+        "Referens rasm berilsa, faqat rasmda aniq ko'rinadigan siluet, detallar va kiyim turini oling. " +
+        "Narx taxmini O'zbekiston bozori uchun, so'mda; mo'ljal (bir model uchun): " + PriceGuide + ". Murakkablikka qarab oshiring va " +
+        "priceReasoning da 1-2 gapda tushuntiring. Teglarni faqat ushbu ro'yxatdan tanlang: ";
+
 
     private const string TagSystem =
         "Siz moda dizayni portfoliosidagi rasmlarni tahlil qilasiz (eskiz, lekala, 3D render, tech pack, tayyor mahsulot). " +
         "Rasmda ko'rinadigan narsaga asoslanib 2-6 ta teg tanlang va o'zbek tilida (lotin) 1-2 gaplik tavsif yozing. Teglar faqat ushbu ro'yxatdan: ";
 
-    public async Task<StructuredTz> GenerateTzAsync(string rawText, CancellationToken ct = default)
+    public async Task<StructuredTz> GenerateTzAsync(string rawText, byte[]? image = null, string? contentType = null, CancellationToken ct = default)
     {
+        var mediaType = image is { Length: > 0 } ? ToMediaType(contentType) : null;
         try
         {
+            var content = new List<ContentBlockParam>();
+            if (mediaType is not null)
+                content.Add(new ImageBlockParam { Source = new Base64ImageSource { Data = Convert.ToBase64String(image!), MediaType = mediaType.Value } });
+            content.Add(new TextBlockParam { Text = mediaType is null ? rawText : $"Buyurtmachi matni:\n{rawText}\n\n(Yuqoridagi rasm — buyurtmachining referensi.)" });
+
             var response = await _client.Messages.Create(new MessageCreateParams
             {
                 Model = _o.Model,
-                MaxTokens = 4000,
+                MaxTokens = 8000,
                 System = TzSystem + string.Join(", ", FashionTags.All),
                 OutputConfig = new OutputConfig { Effort = ParseEffort(), Format = new JsonOutputFormat { Schema = TzSchema } },
-                Messages = [new UserMessageParam { Content = rawText }],
+                Messages = [new UserMessageParam { Content = content }],
             }, ct);
 
             var json = ReadJson(response);
-            if (json is null) return await fallback.GenerateTzAsync(rawText, ct);
+            if (json is null) return await fallback.GenerateTzAsync(rawText, image, contentType, ct);
             var dto = JsonSerializer.Deserialize<TzDto>(json, Json)!;
             return new StructuredTz(dto.Title, dto.Category, dto.Summary, dto.Deliverables, dto.RequiredFiles, dto.Skills,
-                dto.SuggestedBudgetUzs, dto.SuggestedDeadlineDays, Normalize(dto.Tags), dto.OpenQuestions, $"claude:{_o.Model}");
+                dto.SuggestedBudgetUzs, dto.SuggestedDeadlineDays, Normalize(dto.Tags), dto.OpenQuestions, $"claude:{_o.Model}",
+                Sanitize(dto.TechPack));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Claude TZ generation failed, using keyword fallback");
-            return await fallback.GenerateTzAsync(rawText, ct);
+            return await fallback.GenerateTzAsync(rawText, image, contentType, ct);
         }
     }
 
     public async Task<ImageTagResult> TagImageAsync(byte[] image, string contentType, string? title, string? description, CancellationToken ct = default)
     {
-        var mediaType = contentType switch
-        {
-            "image/png" => MediaType.ImagePng,
-            "image/gif" => MediaType.ImageGif,
-            "image/webp" => MediaType.ImageWebP,
-            "image/jpeg" or "image/jpg" => MediaType.ImageJpeg,
-            _ => (MediaType?)null,
-        };
+        var mediaType = ToMediaType(contentType);
         if (mediaType is null) return await fallback.TagImageAsync(image, contentType, title, description, ct);
 
         try
@@ -97,6 +108,30 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         }
     }
 
+    private static MediaType? ToMediaType(string? contentType) => contentType?.ToLowerInvariant() switch
+    {
+        "image/png" => MediaType.ImagePng,
+        "image/gif" => MediaType.ImageGif,
+        "image/webp" => MediaType.ImageWebP,
+        "image/jpeg" or "image/jpg" => MediaType.ImageJpeg,
+        _ => null,
+    };
+
+    /// <summary>Keeps model output inside the controlled vocabularies (work types, complexity levels, purposes).</summary>
+    private static TechPackDraft? Sanitize(TechPackDto? t)
+    {
+        if (t is null) return null;
+        var work = t.RequiredWork.Select(w => w.Trim().ToLowerInvariant()).Where(FashionVocabulary.RequiredWorkTypes.Contains).Distinct().ToList();
+        var complexity = FashionVocabulary.ComplexityLevels.FirstOrDefault(c => string.Equals(c, t.Complexity, StringComparison.OrdinalIgnoreCase)) ?? "O'rta";
+        var target = t.TargetGroup is null ? null : FashionVocabulary.TargetGroups.FirstOrDefault(g => t.TargetGroup.ToLowerInvariant().Contains(g));
+        var fabrics = t.Fabrics.Select(f => new FabricSpec(f.Name, f.Composition,
+            FashionVocabulary.FabricPurposes.FirstOrDefault(p => string.Equals(p, f.Purpose, StringComparison.OrdinalIgnoreCase)) ?? "asosiy mato")).ToList();
+        decimal? min = t.EstimatedPriceUzsMin is > 0 ? t.EstimatedPriceUzsMin : null, max = t.EstimatedPriceUzsMax is > 0 ? t.EstimatedPriceUzsMax : null;
+        if (min > max) (min, max) = (max, min);
+        return new TechPackDraft(t.GarmentType, target, t.Silhouette, fabrics, t.SizeRange, t.Quantity is > 0 ? t.Quantity : null,
+            t.ConstructionDetails, work, complexity, t.ComplexityReason, min, max, t.PriceReasoning, t.MissingInfo);
+    }
+
     private string? ReadJson(Message response)
     {
         if (response.StopReason == "refusal")
@@ -128,6 +163,48 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
 
     private static readonly object StrArr = new { type = "array", items = new { type = "string" } };
 
+    private static readonly object NullableStr = new { type = new[] { "string", "null" } };
+
+    private static readonly object TechPackSchema = new Dictionary<string, object>
+    {
+        ["type"] = "object",
+        ["additionalProperties"] = false,
+        ["required"] = new[] { "garmentType", "targetGroup", "silhouette", "fabrics", "sizeRange", "quantity", "constructionDetails",
+            "requiredWork", "complexity", "complexityReason", "estimatedPriceUzsMin", "estimatedPriceUzsMax", "priceReasoning", "missingInfo" },
+        ["properties"] = new Dictionary<string, object>
+        {
+            ["garmentType"] = NullableStr,
+            ["targetGroup"] = NullableStr, // ayollar | erkaklar | bolalar | uniseks (normalized in Sanitize)
+            ["silhouette"] = NullableStr,
+            ["fabrics"] = new
+            {
+                type = "array",
+                items = new Dictionary<string, object>
+                {
+                    ["type"] = "object",
+                    ["additionalProperties"] = false,
+                    ["required"] = new[] { "name", "composition", "purpose" },
+                    ["properties"] = new Dictionary<string, object>
+                    {
+                        ["name"] = new { type = "string" },
+                        ["composition"] = NullableStr,
+                        ["purpose"] = new { type = "string", @enum = FashionVocabulary.FabricPurposes },
+                    },
+                },
+            },
+            ["sizeRange"] = NullableStr,
+            ["quantity"] = new { type = new[] { "integer", "null" } },
+            ["constructionDetails"] = StrArr,
+            ["requiredWork"] = new { type = "array", items = new { type = "string", @enum = FashionVocabulary.RequiredWorkTypes } },
+            ["complexity"] = new { type = "string", @enum = FashionVocabulary.ComplexityLevels },
+            ["complexityReason"] = new { type = "string" },
+            ["estimatedPriceUzsMin"] = new { type = new[] { "number", "null" } },
+            ["estimatedPriceUzsMax"] = new { type = new[] { "number", "null" } },
+            ["priceReasoning"] = new { type = "string" },
+            ["missingInfo"] = StrArr,
+        },
+    };
+
     private static readonly Dictionary<string, JsonElement> TzSchema = Schema(new Dictionary<string, object>
     {
         ["title"] = new { type = "string" },
@@ -140,7 +217,8 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         ["suggestedDeadlineDays"] = new { type = new[] { "integer", "null" } },
         ["tags"] = StrArr,
         ["openQuestions"] = StrArr,
-    }, ["title", "category", "summary", "deliverables", "requiredFiles", "skills", "suggestedBudgetUzs", "suggestedDeadlineDays", "tags", "openQuestions"]);
+        ["techPack"] = TechPackSchema,
+    }, ["title", "category", "summary", "deliverables", "requiredFiles", "skills", "suggestedBudgetUzs", "suggestedDeadlineDays", "tags", "openQuestions", "techPack"]);
 
     private static readonly Dictionary<string, JsonElement> TagSchema = Schema(new Dictionary<string, object>
     {
@@ -149,7 +227,14 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
     }, ["tags", "description"]);
 
     private sealed record TzDto(string Title, string Category, string Summary, List<string> Deliverables, List<string> RequiredFiles,
-        List<string> Skills, decimal? SuggestedBudgetUzs, int? SuggestedDeadlineDays, List<string> Tags, List<string> OpenQuestions);
+        List<string> Skills, decimal? SuggestedBudgetUzs, int? SuggestedDeadlineDays, List<string> Tags, List<string> OpenQuestions,
+        TechPackDto? TechPack);
+
+    private sealed record FabricDto(string Name, string? Composition, string Purpose);
+
+    private sealed record TechPackDto(string? GarmentType, string? TargetGroup, string? Silhouette, List<FabricDto> Fabrics, string? SizeRange,
+        int? Quantity, List<string> ConstructionDetails, List<string> RequiredWork, string Complexity, string ComplexityReason,
+        decimal? EstimatedPriceUzsMin, decimal? EstimatedPriceUzsMax, string PriceReasoning, List<string> MissingInfo);
 
     private sealed record TagDto(List<string> Tags, string Description);
 }

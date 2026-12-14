@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fashire.Modules.Jobs.Services;
 
-public sealed record GenerateTzRequest(string Text);
+/// <param name="ImageBase64">Optional reference image (sketch or sample photo), base64 without the data: prefix. JPEG/PNG/WebP/GIF, ≤ 5 MB.</param>
+public sealed record GenerateTzRequest(string Text, string? ImageBase64 = null, string? ImageContentType = null);
 public sealed record CreateOrderRequest(string Title, string RawDescription, decimal BudgetAmount, int DeadlineDays,
     StructuredTz? StructuredTz, bool MakeUrgentTop, string? Provider, int? TopDurationDays = null);
 public sealed record BoostOrderRequest(string? Provider, int? DurationDays = null);
@@ -24,13 +25,25 @@ public sealed record CreateOrderResult(OrderDto Order, PaymentResultDto? Payment
 public sealed class OrderService(DbContext db, IAiAssistant ai, BillingService billing)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const int MaxReferenceImageBytes = 5 * 1024 * 1024;
 
     public async Task<Result<StructuredTz>> GenerateTzAsync(GenerateTzRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Text) || req.Text.Trim().Length < 10)
             return Error.Validation("text_too_short", "Vazifani kamida 10 ta belgida yozing");
         if (req.Text.Length > 5000) return Error.Validation("text_too_long", "Matn 5000 belgidan oshmasin");
-        return await ai.GenerateTzAsync(req.Text, ct);
+
+        byte[]? image = null;
+        if (!string.IsNullOrWhiteSpace(req.ImageBase64))
+        {
+            var b64 = req.ImageBase64.Contains(',') && req.ImageBase64.StartsWith("data:") ? req.ImageBase64[(req.ImageBase64.IndexOf(',') + 1)..] : req.ImageBase64;
+            try { image = Convert.FromBase64String(b64); }
+            catch (FormatException) { return Error.Validation("invalid_image", "Rasm base64 formatida emas"); }
+            if (image.Length > MaxReferenceImageBytes) return Error.Validation("image_too_large", "Referens rasm 5 MB dan oshmasin");
+            if (req.ImageContentType?.ToLowerInvariant() is not ("image/jpeg" or "image/jpg" or "image/png" or "image/webp" or "image/gif"))
+                return Error.Validation("invalid_image_type", "Referens rasm JPG, PNG, WebP yoki GIF bo'lsin");
+        }
+        return await ai.GenerateTzAsync(req.Text, image, req.ImageContentType?.ToLowerInvariant(), ct);
     }
 
     public async Task<Result<CreateOrderResult>> CreateAsync(Guid clientId, CreateOrderRequest req, CancellationToken ct)
