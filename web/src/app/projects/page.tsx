@@ -7,9 +7,12 @@ import { Container, ErrorState } from "@/components/ui";
 import { ProjectCard } from "@/components/project-card";
 import { ProjectSheet } from "@/components/project-sheet";
 import { SatinWave } from "@/components/satin-wave";
+import { RotateCcw, Search, X } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 /** Segmented control whose ink pill slides to the chosen tab (250 ms); arrow keys move between tabs. */
 function Segmented({ value, onChange, counts }: { value: WorkFilter; onChange: (v: WorkFilter) => void; counts: Record<WorkFilter, number> }) {
+  const t = useT();
   const refs = useRef<Partial<Record<WorkFilter, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
@@ -25,14 +28,14 @@ function Segmented({ value, onChange, counts }: { value: WorkFilter; onChange: (
     onChange(next); refs.current[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Loyiha turi" onKeyDown={onKey} className="sheen relative inline-flex rounded-full p-1">
+    <div role="tablist" aria-label={t.projects.filterLabel} onKeyDown={onKey} className="sheen relative inline-flex rounded-full p-1">
       {pill && <span aria-hidden className="absolute inset-y-1 rounded-full bg-ink transition-[transform,width] duration-[250ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
         style={{ transform: `translateX(${pill.x - 4}px)`, width: pill.w, left: 4 }} />}
       {WORK_FILTERS.map(f => (
         <button key={f.key} ref={el => { refs.current[f.key] = el; }} role="tab" aria-selected={value === f.key} tabIndex={value === f.key ? 0 : -1}
           onClick={() => onChange(f.key)}
           className={`relative z-10 rounded-full px-4 py-2 text-[14px] font-medium transition-colors duration-200 ${value === f.key ? "text-paper" : "text-ink-soft hover:text-ink"}`}>
-          {f.label} <span className={`ml-1 tabular-nums ${value === f.key ? "text-paper/60" : "text-muted"}`}>{counts[f.key]}</span>
+          {t.projects.filters[f.key] ?? f.label} <span className={`ml-1 tabular-nums ${value === f.key ? "text-paper/60" : "text-muted"}`}>{counts[f.key]}</span>
         </button>
       ))}
     </div>
@@ -40,6 +43,7 @@ function Segmented({ value, onChange, counts }: { value: WorkFilter; onChange: (
 }
 
 function ProjectsGallery() {
+  const t = useT();
   const params = useSearchParams();
   const initial = (WORK_FILTERS.some(f => f.key === params.get("f")) ? params.get("f") : "all") as WorkFilter;
   const [filter, setFilter] = useState<WorkFilter>(initial);
@@ -70,9 +74,9 @@ function ProjectsGallery() {
       <section className="relative overflow-hidden border-b rule">
         <SatinWave className="absolute right-[-12%] top-[-30%] h-[170%] w-[70%]" drift={10} />
         <Container className="relative pb-12 pt-16">
-          <h1 className="display text-[clamp(56px,6vw,104px)] leading-[0.95]">Loyihalar</h1>
+          <h1 className="display text-[clamp(56px,6vw,104px)] leading-[0.95]">{t.projects.title}</h1>
           <p className="mt-5 max-w-[52ch] text-[16px] leading-relaxed text-ink-soft">
-            Platformadagi dizaynerlarning ishlari. Tasdiqlangan loyihalar — Fashire orqali bajarilib, buyurtmachi qabul qilgan ishlar; ular har doim birinchi turadi.
+            {t.projects.lead}
           </p>
         </Container>
       </section>
@@ -81,25 +85,25 @@ function ProjectsGallery() {
         <Container className="flex items-center justify-between gap-6 py-4">
           <Segmented value={filter} onChange={choose} counts={counts} />
           <label className="sheen flex h-11 w-[320px] items-center gap-3 rounded-full px-4 focus-within:border-ink">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="text-muted"><circle cx="7" cy="7" r="5.25" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.5" /></svg>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Qidirish: palto, lekala, dizayner…" aria-label="Loyihalarni qidirish"
+            <Search size={17} strokeWidth={1.75} aria-hidden className="shrink-0 text-muted" />
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t.projects.search} aria-label={t.projects.searchLabel}
               className="w-full bg-transparent text-[15px] outline-none placeholder:text-muted" />
-            {query && <button onClick={() => setQuery("")} aria-label="Tozalash" className="text-muted hover:text-ink">
-              <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.6" /></svg></button>}
+            {query && <button onClick={() => setQuery("")} aria-label={t.projects.clear} className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-paper-deep hover:text-ink">
+              <X size={15} aria-hidden /></button>}
           </label>
         </Container>
       </div>
 
       <Container className="py-12">
-        {failed && <ErrorState title="Loyihalarni yuklab bo'lmadi" message="Server bilan aloqa yo'q. Backend ishga tushirilganini tekshiring." onRetry={load} />}
+        {failed && <ErrorState title={t.home.loadError} message={t.common.offline} onRetry={load} />}
         {!failed && !projects && (
           <div className="grid grid-cols-4 gap-x-6 gap-y-12 2xl:grid-cols-5">{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-[22px] bg-white/60 ring-1 ring-black/5" />)}</div>
         )}
         {projects && visible.length === 0 && (
           <div className="animate-fade py-24 text-center">
-            <p className="display text-[32px]">Hech narsa topilmadi</p>
-            <p className="mt-3 text-[15px] text-muted">Boshqa so&apos;z bilan qidiring yoki filtrni almashtiring.</p>
-            <button onClick={() => { setQuery(""); choose("all"); }} className="sheen mt-8 h-11 rounded-full px-6 text-[14px] font-medium hover:border-ink">Barcha loyihalar</button>
+            <p className="display text-[32px]">{t.projects.emptyTitle}</p>
+            <p className="mt-3 text-[15px] text-muted">{t.projects.emptyBody}</p>
+            <button onClick={() => { setQuery(""); choose("all"); }} className="sheen mt-8 inline-flex h-11 items-center gap-2 rounded-full px-6 text-[14px] font-medium transition-transform hover:border-ink active:scale-[0.97]"><RotateCcw size={16} aria-hidden />{t.projects.reset}</button>
           </div>
         )}
         {projects && visible.length > 0 && (

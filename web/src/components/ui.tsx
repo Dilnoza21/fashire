@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n";
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "ghost"; busy?: boolean };
 
@@ -36,7 +37,7 @@ export function ErrorState({ title = "Ma'lumotni yuklab bo'lmadi", message, onRe
       <div aria-hidden className="satin absolute inset-x-0 -bottom-10 h-40 opacity-40" />
       <h2 className="display text-4xl">{title}</h2>
       {message && <p className="mx-auto mt-4 max-w-md text-[15px] text-muted">{message}</p>}
-      {onRetry && <Button variant="ghost" className="relative mt-10" onClick={onRetry}>Qayta urinish</Button>}
+      {onRetry && <RetryButton onRetry={onRetry} />}
     </div>
   );
 }
@@ -108,4 +109,9 @@ export function VerifiedMark({ label = "Tasdiqlangan" }: { label?: string }) {
 
 export function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
   return <Link href={href} className="link-underline text-[15px] font-medium">{children} →</Link>;
+}
+
+function RetryButton({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
+  return <Button variant="ghost" className="relative mt-10" onClick={onRetry}>{t.common.retry}</Button>;
 }

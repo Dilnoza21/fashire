@@ -33,7 +33,7 @@ export function HangTag({ children, tilt = -6, thread = 56, className = "", tone
   );
 }
 
-export function EscrowTag({ amount, note }: { amount: string; note: string }) {
+export function EscrowTag({ amount, unit, note }: { amount: string; unit: string; note: string }) {
   return (
     <div className="w-[214px] px-6 pb-5 pt-11">
       <div className="flex items-baseline justify-between">
@@ -42,7 +42,7 @@ export function EscrowTag({ amount, note }: { amount: string; note: string }) {
       </div>
       <div className="mt-5 border-t border-dashed border-line-strong pt-4">
         <div className="display text-[30px] leading-none tabular-nums">{amount}</div>
-        <div className="mt-1 text-[12px] text-muted">so&apos;m · muzlatilgan</div>
+        <div className="mt-1 text-[12px] text-muted">{unit}</div>
       </div>
       <p className="mt-4 text-[12px] leading-snug text-ink-soft">{note}</p>
       <div className="mt-4 flex items-end justify-between gap-3">
