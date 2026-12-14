@@ -64,7 +64,7 @@ public sealed class ClickSandboxAdapter : IPaymentGateway
         Task.FromResult(new GatewayCheckout(true, $"click_sbx_{tx.Id:N}", null));
 }
 
-/// <summary>Real Payme checkout link (amount in tiyin). Confirmation arrives at /api/billing/webhooks/payme.</summary>
+/// <summary>Real Payme checkout link (amount in tiyin). Confirmed by the Payme Merchant API callbacks at /api/billing/payme.</summary>
 public sealed class PaymeCheckoutAdapter(PaymeOptions o, string returnUrl) : IPaymentGateway
 {
     public string Key => "payme";
@@ -79,7 +79,7 @@ public sealed class PaymeCheckoutAdapter(PaymeOptions o, string returnUrl) : IPa
     }
 }
 
-/// <summary>Real Click checkout link. Confirmation arrives at /api/billing/webhooks/click.</summary>
+/// <summary>Real Click checkout link. Confirmed by the Click SHOP-API callbacks at /api/billing/click/prepare and /complete.</summary>
 public sealed class ClickCheckoutAdapter(ClickOptions o, string returnUrl) : IPaymentGateway
 {
     public string Key => "click";
