@@ -42,6 +42,62 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         "Faqat rasmda ko'rinadigan yoki dizayner izohida yozilgan narsani yozing; aniqlab bo'lmasa null yoki bo'sh ro'yxat qaytaring. " +
         "Teglar faqat ushbu ro'yxatdan: ";
 
+    private const string RankSystem =
+        "Siz moda sanoati bo'yicha rekruitersiz. Buyurtmaning tech pack qoralamasi va oldindan tanlangan dizaynerlar ro'yxati beriladi " +
+        "(har birida mos ko'nikmalar, uslub xulosasi, kiyim turlari, texnikalar, tasdiqlangan ishlar soni, reyting va eng mos 3 ta ishi). " +
+        "Buyurtmaga eng mos 3 ta dizaynerni tanlang. Avvalo kiyim turi va kerakli ishlar (lekala, gradatsiya, eskiz, 3D...) bo'yicha amaliy tajribaga, " +
+        "keyin platformada tasdiqlangan ishlarga, uslub mosligiga va reytingga qarang. Har biriga matchScore (0-100) va o'zbek tilida (lotin) " +
+        "1-2 gaplik reason yozing. Reason faqat berilgan faktlarga tayansin (sonlar va ishlar nomi), hech narsani o'ylab topmang. " +
+        "Masalan: \"Oxirgi 4 ta ishi ayollar ustki kiyimi, 2 tasi platformada tasdiqlangan lekala — siz so'ragan palto uchun eng yaqin tajriba.\" " +
+        "designerId ni aynan berilgan qiymat bilan qaytaring.";
+
+    public async Task<IReadOnlyList<DesignerRanking>> RankDesignersAsync(StructuredTz tz, IReadOnlyList<DesignerCandidate> candidates, CancellationToken ct = default)
+    {
+        if (candidates.Count == 0) return [];
+        var fallbackRanking = await fallback.RankDesignersAsync(tz, candidates, ct);
+        try
+        {
+            var input = JsonSerializer.Serialize(new
+            {
+                order = new { tz.Title, tz.Summary, tz.Tags, techPack = tz.TechPack },
+                candidates = candidates.Select(c => new
+                {
+                    designerId = c.DesignerId, c.FullName, c.Specialization, c.IsPro, c.MatchedSkills, c.StyleKeywords, c.GarmentTypes,
+                    c.Techniques, c.RelevantWorks, c.VerifiedRelevantWorks, c.GarmentWorks, c.CompletedOrders, c.Rating, c.RatingCount,
+                    c.BestWorks, prefilterScore = c.PrefilterMatchScore,
+                }),
+            }, Json);
+
+            var response = await _client.Messages.Create(new MessageCreateParams
+            {
+                Model = _o.Model,
+                MaxTokens = 3000,
+                System = RankSystem,
+                OutputConfig = new OutputConfig { Effort = ParseEffort(), Format = new JsonOutputFormat { Schema = RankSchema } },
+                Messages = [new UserMessageParam { Content = input }],
+            }, ct);
+
+            var json = ReadJson(response);
+            if (json is null) return fallbackRanking;
+            var dto = JsonSerializer.Deserialize<RankDto>(json, Json)!;
+            var known = candidates.Select(c => c.DesignerId).ToHashSet();
+            var ranked = dto.Matches
+                .Where(m => Guid.TryParse(m.DesignerId, out var id) && known.Contains(id))
+                .GroupBy(m => Guid.Parse(m.DesignerId)).Select(g => g.First())
+                .Take(3)
+                .Select(m => new DesignerRanking(Guid.Parse(m.DesignerId), Math.Clamp(m.MatchScore, 0, 100), m.Reason.Trim(), $"claude:{_o.Model}"))
+                .ToList();
+            // Keep 3 results even if the model returned fewer valid ids.
+            ranked.AddRange(fallbackRanking.Where(f => ranked.All(r => r.DesignerId != f.DesignerId)).Take(3 - ranked.Count));
+            return ranked;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Claude designer ranking failed, using deterministic ranking");
+            return fallbackRanking;
+        }
+    }
+
     public async Task<StructuredTz> GenerateTzAsync(string rawText, byte[]? image = null, string? contentType = null, CancellationToken ct = default)
     {
         var mediaType = image is { Length: > 0 } ? ToMediaType(contentType) : null;
@@ -261,6 +317,30 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
     private sealed record TechPackDto(string? GarmentType, string? TargetGroup, string? Silhouette, List<FabricDto> Fabrics, string? SizeRange,
         int? Quantity, List<string> ConstructionDetails, List<string> RequiredWork, string Complexity, string ComplexityReason,
         decimal? EstimatedPriceUzsMin, decimal? EstimatedPriceUzsMax, string PriceReasoning, List<string> MissingInfo);
+
+    private static readonly Dictionary<string, JsonElement> RankSchema = Schema(new Dictionary<string, object>
+    {
+        ["matches"] = new
+        {
+            type = "array",
+            items = new Dictionary<string, object>
+            {
+                ["type"] = "object",
+                ["additionalProperties"] = false,
+                ["required"] = new[] { "designerId", "matchScore", "reason" },
+                ["properties"] = new Dictionary<string, object>
+                {
+                    ["designerId"] = new { type = "string" },
+                    ["matchScore"] = new { type = "integer" },
+                    ["reason"] = new { type = "string" },
+                },
+            },
+        },
+    }, ["matches"]);
+
+    private sealed record RankDto(List<RankItemDto> Matches);
+
+    private sealed record RankItemDto(string DesignerId, int MatchScore, string Reason);
 
     private sealed record TagDto(List<string> Tags, string Description, StyleDto? Style);
 

@@ -139,6 +139,35 @@ public sealed partial class KeywordAiAssistant : IAiAssistant
         return Task.FromResult(new ImageTagResult(tags, desc, "keyword-fallback", InferStyle($"{title} {description}", tags)));
     }
 
+    /// <summary>Fallback ranking: the deterministic prefilter order, with a reason built from the candidate's facts.</summary>
+    public Task<IReadOnlyList<DesignerRanking>> RankDesignersAsync(StructuredTz tz, IReadOnlyList<DesignerCandidate> candidates, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<DesignerRanking>>(candidates
+            .OrderByDescending(c => c.PrefilterScore).ThenByDescending(c => c.Rating)
+            .Take(3)
+            .Select(c => new DesignerRanking(c.DesignerId, c.PrefilterMatchScore, BuildReason(tz, c), "keyword-fallback"))
+            .ToList());
+
+    /// <summary>Template reason, e.g. "Portfolioda 3 ta paltoga oid ishi bor; lekala, gradatsiya bo'yicha 4 ta ishi, 2 tasi platformada tasdiqlangan…".</summary>
+    public static string BuildReason(StructuredTz tz, DesignerCandidate c)
+    {
+        var parts = new List<string>();
+        var garment = tz.TechPack?.GarmentType;
+        if (c.GarmentWorks > 0 && garment is not null) parts.Add($"Portfolioda {c.GarmentWorks} ta \"{garment}\"ga yaqin ishi bor");
+        var skills = c.MatchedSkills.Where(s => !s.StartsWith('#')).ToList();
+        if (skills.Count > 0)
+        {
+            var verified = c.VerifiedRelevantWorks > 0 ? $", {c.VerifiedRelevantWorks} tasi platformada tasdiqlangan" : "";
+            parts.Add($"{string.Join(", ", skills)} bo'yicha {c.RelevantWorks} ta ishi{verified}");
+        }
+        else if (c.RelevantWorks > 0) parts.Add($"mavzuga oid {c.RelevantWorks} ta ishi bor");
+        if (c.StyleKeywords.Count > 0) parts.Add($"uslubi: {string.Join(", ", c.StyleKeywords.Take(3))}");
+        if (c.RatingCount > 0) parts.Add($"mijozlar bahosi {c.Rating:0.0}/5");
+        if (c.IsPro) parts.Add("PRO dizayner");
+        if (parts.Count == 0) parts.Add("Profil buyurtma talablariga qisman mos");
+        var text = string.Join("; ", parts);
+        return char.ToUpperInvariant(text[0]) + text[1..] + (garment is null ? "." : $" — siz so'ragan {garment} uchun mos tajriba.");
+    }
+
     /// <summary>Style profile from text + tags (no vision). Used by the fallback, the seeder and verified works.</summary>
     public static StyleProfile InferStyle(string text, IEnumerable<string> tags)
     {

@@ -9,6 +9,7 @@ public static class JobsModule
     {
         services.AddScoped<OrderService>();
         services.AddScoped<ProposalService>();
+        services.AddScoped<Matching.DesignerMatchingService>();
         return services;
     }
 }

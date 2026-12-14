@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Modules\Contracts\Fashire.Modules.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Portfolio\Fashire.Modules.Portfolio.csproj" />
     <ProjectReference Include="..\..\src\Host.Api\Fashire.Host.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Jobs\Fashire.Modules.Jobs.csproj" />
   </ItemGroup>
 
 </Project>
