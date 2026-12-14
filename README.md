@@ -12,7 +12,7 @@ Clients (sewing factories, clothing brands, shops) post jobs. Designers (pattern
 | Portfolios can't be trusted | **Verified Work.** Every approved contract adds a "platform-verified" item to the designer's portfolio and raises their skill score. |
 | Clients can't write a clear spec (TZ) | **AI assistant.** Claude turns free text into a structured TZ and tags portfolio images (`#eskiz`, `#lekala`, `#3d`…). |
 
-> **Status:** the **backend is complete** and covered by unit and end-to-end tests. The Next.js web app (`web/`) and the Flutter designer app (`mobile/`) are the next milestones (see [Roadmap](#roadmap)).
+> **Status:** the **backend is complete** and covered by unit and end-to-end tests. The **Next.js web app** (`web/`) covers the client flow, AI matching, designer profiles, escrow contracts and chat. The Flutter designer app (`mobile/`) is the next milestone (see [Roadmap](#roadmap)).
 
 ---
 
@@ -41,6 +41,7 @@ Clients (sewing factories, clothing brands, shops) post jobs. Designers (pattern
 docker compose up -d                                   # PostgreSQL, Redis, MinIO
 cd backend && dotnet run --project src/Host.Api        # migratsiya + demo ma'lumotlar avtomatik
 cd ../scripts && npm install && node e2e-smoke.mjs --demo
+cd ../web && npm install && npm run dev                # frontend: http://localhost:3000
 ```
 
 Claude bilan ishlatish uchun API'ni `Ai__AnthropicApiKey=<kalit>` muhit o'zgaruvchisi bilan ishga tushiring.
@@ -169,6 +170,18 @@ Prefer containers only? `docker compose --profile api up -d --build` builds `bac
 | http://localhost:5000/health | Health check |
 | http://localhost:9001 | MinIO console (`minioadmin` / `minioadmin123`) |
 | `ws://localhost:5000/hubs/chat` | SignalR chat hub |
+
+### Web frontend
+
+```bash
+cd web
+npm install
+cp .env.example .env.local      # NEXT_PUBLIC_API_URL=http://localhost:5000 (the default)
+npm run dev                     # http://localhost:3000
+npm run build && npm start      # production build
+```
+
+The API's CORS settings already allow `http://localhost:3000`. On `/login`, **Demo buyurtmachi** (+998900000004) and **Demo dizayner** (Nodira Yusupova, +998900000011) sign in with one click (dev OTP `12345`). Pages: `/client/new` (AI tech pack), `/orders/{id}` (AI matches, proposals), `/designers/{id}`, `/contracts/{id}` (escrow, watermark, originality, commission), `/chat/{orderId}`, `/client` (cabinet). See [web/README.md](web/README.md).
 
 The launch profile binds to `localhost` only. To reach the API from a phone on your LAN, run with `--no-launch-profile`, which binds `http://*:5000` from `appsettings.json` (then set `ASPNETCORE_ENVIRONMENT=Development` yourself). Android emulator apps reach the API at `http://10.0.2.2:5000`. In that case set `Minio__PublicBaseUrl=http://10.0.2.2:9000` so preview image URLs resolve too.
 
@@ -351,7 +364,8 @@ Measured on a laptop (Docker infrastructure, API in Development): hub message de
 - [x] Payme Merchant API and Click SHOP-API callbacks, Redis SignalR backplane and presence, API Dockerfile
 - [x] Unit tests, E2E smoke test (REST + SignalR), payment callback test
 - [x] Fashion AI: tech pack drafts (text + reference image), Vision style profiles, AI designer matching, originality check (perceptual hash)
-- [ ] **Web** (Next.js 15): login with demo buttons, client cabinet (AI TZ, Top checkbox, proposals, payment modal, chat, approve/dispute), public designer portfolio, admin panel
+- [x] **Web** (Next.js 15): login with demo buttons, AI tech pack order form with Top option, AI designer matching, proposals, designer portfolio with style summary, escrow contract (payment modal, watermark preview, originality, commission, approve/dispute), real-time Anti-Leak chat, cabinet
+- [ ] **Web admin panel** (finance cards, disputes, blocked-message log): the API is ready (`/api/admin/*`), the UI is not built yet
 - [ ] **Mobile** (Flutter): order feed, proposals, chat with Anti-Leak banner, work upload, portfolio, PRO/boost purchase
 - [ ] Production hardening: rate limiting, real payouts (withdrawal is sandbox), Payme/Click fiscalization data, a load test, ImageSharp upgrade (see below)
 
