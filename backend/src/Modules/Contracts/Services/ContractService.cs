@@ -4,6 +4,9 @@ using Fashire.Modules.Contracts.Domain;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Jobs.Domain;
 using Fashire.Shared.Events;
+using Fashire.Shared.Jobs;
+using Fashire.Shared.Realtime;
+using Fashire.Modules.Contracts.Jobs;
 using Fashire.Shared.Results;
 using Fashire.Shared.Storage;
 using MediatR;
@@ -16,19 +19,22 @@ public sealed record FundContractRequest(string? Provider);
 public sealed record OpenDisputeRequest(string Reason);
 public sealed record ResolveDisputeRequest(string Decision, string? AdminNote);
 public sealed record DeliverableFile(Stream Content, string FileName, string ContentType, long Length);
+public sealed record AddReviewRequest(int Rating, string? Comment);
+public sealed record ReviewDto(Guid Id, Guid ContractId, string OrderTitle, Guid ClientId, string ClientName, int Rating, string Comment, DateTime CreatedAt);
 
 public sealed record DisputeDto(Guid Id, Guid ContractId, Guid OpenedByUserId, string OpenedByName, string Reason, string Status,
     string? AdminNote, DateTime CreatedAt, DateTime? ResolvedAt);
 
 public sealed record ContractDto(Guid Id, Guid OrderId, string OrderTitle, Guid ProposalId, Guid ClientId, string ClientName,
     Guid DesignerId, string DesignerName, decimal TotalAmount, decimal CommissionPercent, decimal CommissionAmount,
-    decimal DesignerNetAmount, string Status, string? WatermarkedPreviewUrl, bool HasDeliverable, string? DeliverableFileName,
-    DateTime? FundedAt, DateTime? SubmittedAt, DateTime? AutoReleaseAt, DateTime? ApprovedAt, DateTime CreatedAt, DisputeDto? Dispute);
+    decimal DesignerNetAmount, string Status, string PreviewStatus, string? WatermarkedPreviewUrl, bool HasDeliverable, string? DeliverableFileName,
+    DateTime? FundedAt, DateTime? SubmittedAt, DateTime? AutoReleaseAt, DateTime? ApprovedAt, DateTime CreatedAt, DisputeDto? Dispute,
+    int? ClientRating);
 
 public sealed record DeliverableLinkDto(string Url, string FileName, DateTime ExpiresAt);
 
 public sealed class ContractService(DbContext db, BillingService billing, CommissionCalculator commission, IFileStorage storage,
-    WatermarkService watermark, IPublisher publisher, ILogger<ContractService> logger)
+    WatermarkService watermark, IPublisher publisher, IJobScheduler jobs, IRealtimeNotifier realtime, ILogger<ContractService> logger)
 {
     public const long MaxDeliverableBytes = 50 * 1024 * 1024;
     private static readonly TimeSpan DownloadLinkTtl = TimeSpan.FromMinutes(15);
@@ -61,6 +67,7 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
 
         db.Add(contract);
         await db.SaveChangesAsync(ct);
+        await NotifyAsync(contract, ct);
         return (await GetAsync(contract.Id, clientId, false, ct));
     }
 
@@ -84,23 +91,17 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
             return Error.Conflict("not_funded", "Ishni faqat to'langan (Funded) bitimga topshirish mumkin");
         if (file.Length is <= 0 or > MaxDeliverableBytes) return Error.Validation("file_too_large", "Fayl hajmi 50 MB dan oshmasin");
 
-        using var buffer = new MemoryStream();
-        await file.Content.CopyToAsync(buffer, ct);
         var ext = System.IO.Path.GetExtension(file.FileName) is { Length: > 0 and <= 6 } e ? e.ToLowerInvariant() : ".bin";
-        var version = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        var originalKey = $"contracts/{c.Id:N}/{version}/original{ext}";
-        var previewKey = $"contracts/{c.Id:N}/{version}/preview.jpg";
+        var originalKey = $"contracts/{c.Id:N}/{DateTime.UtcNow:yyyyMMddHHmmssfff}/original{ext}";
+        await storage.UploadAsync(Buckets.PrivateDeliverables, originalKey, file.Content, file.ContentType, ct);
 
-        buffer.Position = 0;
-        await storage.UploadAsync(Buckets.PrivateDeliverables, originalKey, buffer, file.ContentType, ct);
-        buffer.Position = 0;
-        await using (var preview = await watermark.CreatePreviewAsync(buffer, file.ContentType, file.FileName, ct))
-            await storage.UploadAsync(Buckets.PublicPreviews, previewKey, preview, "image/jpeg", ct);
-
-        var r = c.Submit(previewKey, storage.GetPublicUrl(Buckets.PublicPreviews, previewKey), originalKey,
-            System.IO.Path.GetFileName(file.FileName), file.ContentType, DateTime.UtcNow);
+        var r = c.Submit(originalKey, System.IO.Path.GetFileName(file.FileName), file.ContentType, DateTime.UtcNow);
         if (r.IsFailure) return r.Error!;
         await db.SaveChangesAsync(ct);
+
+        // Watermarked low-res preview is produced by a Hangfire job; both parties get "ContractUpdated" when it is ready.
+        jobs.Enqueue<ContractPreviewJob>(j => j.RunAsync(c.Id, originalKey));
+        await NotifyAsync(c, ct);
         return await GetAsync(c.Id, designerId, false, ct);
     }
 
@@ -111,9 +112,12 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         if (c is null) return Error.NotFound("Bitim");
         if (c.ClientId != clientId) return Error.Forbidden();
         if (c.Status != ContractStatus.Submitted) return Error.Conflict("not_submitted", "Ish hali topshirilmagan");
+        if (c.PreviewStatus != PreviewStatus.Ready)
+            return Error.Conflict("preview_not_ready", "Ishning ko'rinishi (preview) hali tayyor emas. Biroz kuting");
         var r = await ReleaseAsync(c, ct);
         if (r.IsFailure) return r.Error!;
         await db.SaveChangesAsync(ct);
+        await NotifyAsync(c, ct);
         return await GetAsync(c.Id, clientId, false, ct);
     }
 
@@ -169,6 +173,7 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
             if (r.IsSuccess) logger.LogInformation("Auto-released contract {ContractId}", c.Id);
         }
         if (due.Count > 0) await db.SaveChangesAsync(ct);
+        foreach (var c in due) await NotifyAsync(c, ct);
         return due.Count;
     }
 
@@ -187,6 +192,7 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         var dispute = new Dispute { ContractId = c.Id, OpenedByUserId = userId, Reason = req.Reason.Trim() };
         db.Add(dispute);
         await db.SaveChangesAsync(ct);
+        await NotifyAsync(c, ct);
         return (await MapDisputesAsync(db.Set<Dispute>().Where(d => d.Id == dispute.Id), ct))[0];
     }
 
@@ -218,6 +224,7 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         dispute.ResolvedByAdminId = adminId;
         dispute.ResolvedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await NotifyAsync(c, ct);
         return await GetAsync(c.Id, adminId, true, ct);
     }
 
@@ -235,6 +242,42 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         var url = await storage.GetPresignedUrlAsync(Buckets.PrivateDeliverables, c.OriginalDeliverableUrl, DownloadLinkTtl, ct);
         return new DeliverableLinkDto(url, c.DeliverableFileName ?? "deliverable", DateTime.UtcNow.Add(DownloadLinkTtl));
     }
+
+    // ---------- Reviews (designer rating) ----------
+    public async Task<Result<ReviewDto>> AddReviewAsync(Guid clientId, Guid contractId, AddReviewRequest req, CancellationToken ct)
+    {
+        var c = await db.Set<Contract>().FirstOrDefaultAsync(x => x.Id == contractId, ct);
+        if (c is null) return Error.NotFound("Bitim");
+        if (c.ClientId != clientId) return Error.Forbidden();
+        if (c.Status != ContractStatus.Approved) return Error.Conflict("not_approved", "Baho faqat yakunlangan bitim uchun qo'yiladi");
+        if (req.Rating is < 1 or > 5) return Error.Validation("invalid_rating", "Baho 1 dan 5 gacha");
+        if (await db.Set<Review>().AnyAsync(r => r.ContractId == contractId, ct)) return Error.Conflict("already_reviewed", "Bu bitimga baho qo'yilgan");
+
+        var review = new Review { ContractId = c.Id, DesignerId = c.DesignerId, ClientId = clientId, Rating = req.Rating, Comment = req.Comment?.Trim() ?? "" };
+        db.Add(review);
+        var profile = await db.Set<DesignerProfile>().FirstAsync(p => p.UserId == c.DesignerId, ct);
+        profile.AddRating(req.Rating);
+        await db.SaveChangesAsync(ct);
+        return (await GetDesignerReviewsAsync(c.DesignerId, ct)).First(r => r.Id == review.Id);
+    }
+
+    public async Task<List<ReviewDto>> GetDesignerReviewsAsync(Guid designerId, CancellationToken ct)
+    {
+        var rows = await db.Set<Review>().AsNoTracking().Where(r => r.DesignerId == designerId).OrderByDescending(r => r.CreatedAt).Take(100)
+            .Select(r => new
+            {
+                R = r,
+                Client = db.Set<User>().Where(u => u.Id == r.ClientId).Select(u => u.FullName).FirstOrDefault(),
+                Title = db.Set<Contract>().Where(c => c.Id == r.ContractId)
+                    .Select(c => db.Set<Order>().Where(o => o.Id == c.OrderId).Select(o => o.Title).FirstOrDefault()).FirstOrDefault(),
+            }).ToListAsync(ct);
+        return rows.Select(x => new ReviewDto(x.R.Id, x.R.ContractId, x.Title ?? "", x.R.ClientId, x.Client ?? "", x.R.Rating, x.R.Comment, x.R.CreatedAt)).ToList();
+    }
+
+    /// <summary>Real-time "ContractUpdated" to both parties; clients refetch GET /api/contracts/{id}.</summary>
+    private Task NotifyAsync(Contract c, CancellationToken ct) =>
+        realtime.NotifyUsersAsync([c.ClientId, c.DesignerId], RealtimeEvents.ContractUpdated,
+            new { contractId = c.Id, orderId = c.OrderId, status = c.Status.ToString(), previewStatus = c.PreviewStatus.ToString() }, ct);
 
     // ---------- Queries ----------
     public async Task<Result<ContractDto>> GetAsync(Guid id, Guid viewerId, bool isAdmin, CancellationToken ct)
@@ -263,12 +306,13 @@ public sealed class ContractService(DbContext db, BillingService billing, Commis
         var names = await db.Set<User>().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
         var disputes = (await MapDisputesAsync(db.Set<Dispute>().Where(d => ids.Contains(d.ContractId)).OrderByDescending(d => d.CreatedAt), ct))
             .GroupBy(d => d.ContractId).ToDictionary(g => g.Key, g => g.First());
+        var ratings = await db.Set<Review>().Where(r => ids.Contains(r.ContractId)).ToDictionaryAsync(r => r.ContractId, r => r.Rating, ct);
 
         return contracts.Select(c => new ContractDto(c.Id, c.OrderId, titles.GetValueOrDefault(c.OrderId, ""), c.ProposalId, c.ClientId,
             names.GetValueOrDefault(c.ClientId, ""), c.DesignerId, names.GetValueOrDefault(c.DesignerId, ""), c.TotalAmount,
-            c.CommissionPercent, c.CommissionAmount, c.DesignerNetAmount, c.Status.ToString(), c.WatermarkedPreviewUrl,
+            c.CommissionPercent, c.CommissionAmount, c.DesignerNetAmount, c.Status.ToString(), c.PreviewStatus.ToString(), c.WatermarkedPreviewUrl,
             c.OriginalDeliverableUrl is not null, c.DeliverableFileName, c.FundedAt, c.SubmittedAt, c.AutoReleaseAt, c.ApprovedAt,
-            c.CreatedAt, disputes.GetValueOrDefault(c.Id))).ToList();
+            c.CreatedAt, disputes.GetValueOrDefault(c.Id), ratings.TryGetValue(c.Id, out var rt) ? rt : null)).ToList();
     }
 
     private async Task<List<DisputeDto>> MapDisputesAsync(IQueryable<Dispute> q, CancellationToken ct)

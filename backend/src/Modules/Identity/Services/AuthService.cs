@@ -32,11 +32,12 @@ public sealed record UserDto(Guid Id, string PhoneNumber, string FullName, strin
 
 public sealed record DesignerSummaryDto(bool IsPro, DateTime? ProExpiresAt, bool IsPromoted, DateTime? PromotedUntil,
     int CompletedOrdersCount, int SkillScore, decimal AvailableBalance, int? RemainingProposals,
-    string Specialization, string City, string Bio);
+    string Specialization, string City, string Bio, decimal Rating, int RatingCount);
 
-public sealed record AuthResponse(string AccessToken, DateTime ExpiresAt, bool IsNewUser, UserDto User);
+public sealed record AuthResponse(string AccessToken, DateTime ExpiresAt, string RefreshToken, DateTime RefreshExpiresAt, bool IsNewUser, UserDto User);
+public sealed record RefreshRequest(string RefreshToken);
 
-public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jwt, IOptions<AuthOptions> authOptions, ISmsSenderInfo smsInfo)
+public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jwt, RefreshTokenStore refreshTokens, IOptions<AuthOptions> authOptions, ISmsSenderInfo smsInfo)
 {
     public async Task<Result<SendOtpResponse>> SendOtpAsync(SendOtpRequest req, CancellationToken ct)
     {
@@ -77,7 +78,7 @@ public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jw
             isNew = true;
         }
 
-        return Issue(user, isNew);
+        return await IssueAsync(user, isNew, ct);
     }
 
     public async Task<Result<AuthResponse>> DemoLoginAsync(DemoLoginRequest req, CancellationToken ct)
@@ -91,7 +92,7 @@ public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jw
         };
         var user = await db.Set<User>().Include(u => u.DesignerProfile)
             .FirstOrDefaultAsync(u => u.PhoneNumber == phone && u.Role == req.Role, ct);
-        return user is null ? Error.NotFound("Demo foydalanuvchi") : Issue(user, false);
+        return user is null ? Error.NotFound("Demo foydalanuvchi") : await IssueAsync(user, false, ct);
     }
 
     public async Task<Result<UserDto>> GetMeAsync(Guid userId, CancellationToken ct)
@@ -100,10 +101,26 @@ public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jw
         return user is null ? Error.NotFound("Foydalanuvchi") : ToDto(user);
     }
 
-    private AuthResponse Issue(User user, bool isNew)
+    /// <summary>Exchanges a refresh token for a new access + refresh token pair (rotation; the old one stops working).</summary>
+    public async Task<Result<AuthResponse>> RefreshAsync(RefreshRequest req, CancellationToken ct)
+    {
+        var userId = await refreshTokens.ConsumeAsync(req.RefreshToken, ct);
+        if (userId is null) return new Error("invalid_refresh_token", "Sessiya muddati tugagan. Qaytadan kiring", ErrorKind.Forbidden);
+        var user = await db.Set<User>().Include(u => u.DesignerProfile).FirstOrDefaultAsync(u => u.Id == userId, ct);
+        return user is null ? Error.NotFound("Foydalanuvchi") : await IssueAsync(user, false, ct);
+    }
+
+    public async Task<Result> LogoutAsync(RefreshRequest req, CancellationToken ct)
+    {
+        await refreshTokens.RevokeAsync(req.RefreshToken, ct);
+        return Result.Success();
+    }
+
+    private async Task<AuthResponse> IssueAsync(User user, bool isNew, CancellationToken ct)
     {
         var (token, exp) = jwt.Issue(user);
-        return new AuthResponse(token, exp, isNew, ToDto(user));
+        var (refresh, refreshExp) = await refreshTokens.IssueAsync(user.Id, ct);
+        return new AuthResponse(token, exp, refresh, refreshExp, isNew, ToDto(user));
     }
 
     public static UserDto ToDto(User u)
@@ -112,7 +129,8 @@ public sealed class AuthService(DbContext db, OtpService otp, JwtTokenService jw
         var p = u.DesignerProfile;
         return new UserDto(u.Id, u.PhoneNumber, u.FullName, u.Role.ToString(), u.ViolationCount, u.IsChatMutedUntil,
             p is null ? null : new DesignerSummaryDto(p.IsProActive(now), p.ProExpiresAt, p.IsPromotedActive(now), p.PromotedUntil,
-                p.CompletedOrdersCount, p.SkillScore, p.AvailableBalance, p.RemainingProposals(now), p.Specialization, p.City, p.Bio));
+                p.CompletedOrdersCount, p.SkillScore, p.AvailableBalance, p.RemainingProposals(now), p.Specialization, p.City, p.Bio,
+                p.Rating, p.RatingCount));
     }
 }
 

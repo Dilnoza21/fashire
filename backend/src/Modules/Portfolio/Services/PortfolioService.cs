@@ -1,6 +1,7 @@
-using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
+using Fashire.Shared.Jobs;
+using Fashire.Modules.Portfolio.Jobs;
 using Fashire.Shared.Results;
 using Fashire.Shared.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Fashire.Modules.Portfolio.Services;
 
 public sealed record PortfolioItemDto(Guid Id, Guid DesignerId, string Title, string Description, string ImageUrl,
-    IReadOnlyList<string> AiTags, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt);
+    IReadOnlyList<string> AiTags, string AiStatus, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt);
 
 public sealed record UploadFile(Stream Content, string FileName, string ContentType, long Length);
 
-public sealed class PortfolioService(DbContext db, IFileStorage storage, IAiAssistant ai)
+public sealed class PortfolioService(DbContext db, IFileStorage storage, IJobScheduler jobs)
 {
     public const long MaxImageBytes = 10 * 1024 * 1024;
     private static readonly string[] AllowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
@@ -28,19 +29,19 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IAiAssi
         await file.Content.CopyToAsync(ms, ct);
         var bytes = ms.ToArray();
 
-        var item = new PortfolioItem { DesignerId = designerId, Title = title.Trim(), Description = description?.Trim() ?? "" };
+        var item = new PortfolioItem
+        {
+            DesignerId = designerId, Title = title.Trim(), Description = description?.Trim() ?? "", AiStatus = AiTaggingStatus.Pending,
+        };
         var ext = Path.GetExtension(file.FileName) is { Length: > 0 and <= 5 } e ? e.ToLowerInvariant() : ".jpg";
         item.ImageKey = $"portfolio/{designerId:N}/{item.Id:N}{ext}";
         await storage.UploadAsync(Buckets.PublicPreviews, item.ImageKey, new MemoryStream(bytes), file.ContentType, ct);
         item.ImageUrl = storage.GetPublicUrl(Buckets.PublicPreviews, item.ImageKey);
 
-        var tags = await ai.TagImageAsync(bytes, file.ContentType.ToLowerInvariant(), item.Title, item.Description, ct);
-        item.AiTags = tags.Tags.ToList();
-        item.AiSource = tags.Source;
-        if (string.IsNullOrWhiteSpace(item.Description)) item.Description = tags.Description;
-
         db.Add(item);
         await db.SaveChangesAsync(ct);
+        // Vision AI tagging runs in the background; the designer gets a "PortfolioItemUpdated" SignalR event when it is done.
+        jobs.Enqueue<PortfolioAiTaggingJob>(j => j.RunAsync(item.Id, file.ContentType.ToLowerInvariant()));
         return ToDto(item);
     }
 
@@ -61,5 +62,5 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IAiAssi
     }
 
     public static PortfolioItemDto ToDto(PortfolioItem p) =>
-        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.IsVerifiedWork, p.SourceContractId, p.CreatedAt);
+        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.AiStatus.ToString(), p.IsVerifiedWork, p.SourceContractId, p.CreatedAt);
 }

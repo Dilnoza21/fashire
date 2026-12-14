@@ -9,15 +9,16 @@ public sealed class PaymentOptions
     public const string Section = "Payments";
     public PaymeOptions Payme { get; set; } = new();
     public ClickOptions Click { get; set; } = new();
-    /// <summary>Shared secret used to verify webhook HMAC signatures.</summary>
-    public string WebhookSecret { get; set; } = "dev-webhook-secret";
     public string ReturnUrl { get; set; } = "http://localhost:3000/client";
 }
 
 public sealed class PaymeOptions
 {
     public string? MerchantId { get; set; }
+    /// <summary>Merchant key from the Payme cabinet (test key in the sandbox). Used for Basic auth "Paycom:{key}".</summary>
     public string? SecretKey { get; set; }
+    /// <summary>Allowed callback source IPs (Payme publishes its range). Empty = allow any (development only).</summary>
+    public string[] AllowedIps { get; set; } = [];
     public string CheckoutUrl { get; set; } = "https://checkout.paycom.uz";
     public bool IsConfigured => !string.IsNullOrWhiteSpace(MerchantId) && !string.IsNullOrWhiteSpace(SecretKey);
 }
@@ -27,8 +28,10 @@ public sealed class ClickOptions
     public string? ServiceId { get; set; }
     public string? MerchantId { get; set; }
     public string? SecretKey { get; set; }
+    /// <summary>Allowed callback source IPs. Empty = allow any (development only).</summary>
+    public string[] AllowedIps { get; set; } = [];
     public string CheckoutUrl { get; set; } = "https://my.click.uz/services/pay";
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(ServiceId) && !string.IsNullOrWhiteSpace(MerchantId);
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ServiceId) && !string.IsNullOrWhiteSpace(MerchantId) && !string.IsNullOrWhiteSpace(SecretKey);
 }
 
 public sealed record GatewayCheckout(bool CompletedImmediately, string? ExternalId, string? CheckoutUrl);

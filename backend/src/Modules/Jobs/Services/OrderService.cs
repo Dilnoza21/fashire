@@ -12,8 +12,8 @@ namespace Fashire.Modules.Jobs.Services;
 
 public sealed record GenerateTzRequest(string Text);
 public sealed record CreateOrderRequest(string Title, string RawDescription, decimal BudgetAmount, int DeadlineDays,
-    StructuredTz? StructuredTz, bool MakeUrgentTop, string? Provider);
-public sealed record BoostOrderRequest(string? Provider);
+    StructuredTz? StructuredTz, bool MakeUrgentTop, string? Provider, int? TopDurationDays = null);
+public sealed record BoostOrderRequest(string? Provider, int? DurationDays = null);
 
 public sealed record OrderDto(Guid Id, Guid ClientId, string ClientName, string Title, string RawDescription, StructuredTz? StructuredTz,
     IReadOnlyList<string> Tags, decimal BudgetAmount, int DeadlineDays, bool IsUrgentTop, DateTime? UrgentUntil, string Status,
@@ -39,6 +39,8 @@ public sealed class OrderService(DbContext db, IAiAssistant ai, BillingService b
         if (string.IsNullOrWhiteSpace(req.RawDescription)) return Error.Validation("description_required", "Tavsif kiriting");
         if (req.BudgetAmount < 10_000) return Error.Validation("invalid_budget", "Byudjet kamida 10 000 so'm");
         if (req.DeadlineDays is < 1 or > 365) return Error.Validation("invalid_deadline", "Muddat 1-365 kun");
+        var topDays = req.TopDurationDays ?? Prices.BoostDurationDays;
+        if (req.MakeUrgentTop && Prices.TopOrder(topDays) is null) return Error.Validation("invalid_duration", "Top muddati: 7 yoki 14 kun");
 
         var order = new Order
         {
@@ -55,7 +57,8 @@ public sealed class OrderService(DbContext db, IAiAssistant ai, BillingService b
         PaymentResultDto? payment = null;
         if (req.MakeUrgentTop)
         {
-            var pay = await billing.StartPaymentAsync(clientId, PaymentPurpose.TopOrderBoost, Prices.TopOrder7Days, req.Provider, order.Id, null, ct, save: false);
+            var pay = await billing.StartPaymentAsync(clientId, PaymentPurpose.TopOrderBoost, Prices.TopOrder(topDays)!.Value, req.Provider,
+                order.Id, null, ct, save: false, durationDays: topDays);
             if (pay.IsFailure) return pay.Error!;
             payment = pay.Value;
         }
@@ -63,13 +66,15 @@ public sealed class OrderService(DbContext db, IAiAssistant ai, BillingService b
         return new CreateOrderResult((await GetAsync(order.Id, null, ct)).Value!, payment);
     }
 
-    public async Task<Result<PaymentResultDto>> BoostTopAsync(Guid clientId, Guid orderId, string? provider, CancellationToken ct)
+    public async Task<Result<PaymentResultDto>> BoostTopAsync(Guid clientId, Guid orderId, string? provider, int? durationDays, CancellationToken ct)
     {
         var order = await db.Set<Order>().FirstOrDefaultAsync(o => o.Id == orderId, ct);
         if (order is null) return Error.NotFound("Buyurtma");
         if (order.ClientId != clientId) return Error.Forbidden();
         if (order.Status != OrderStatus.Open) return Error.Conflict("order_not_open", "Faqat ochiq buyurtmani Topga chiqarish mumkin");
-        return await billing.StartPaymentAsync(clientId, PaymentPurpose.TopOrderBoost, Prices.TopOrder7Days, provider, order.Id, null, ct);
+        var days = durationDays ?? Prices.BoostDurationDays;
+        if (Prices.TopOrder(days) is not { } price) return Error.Validation("invalid_duration", "Top muddati: 7 yoki 14 kun");
+        return await billing.StartPaymentAsync(clientId, PaymentPurpose.TopOrderBoost, price, provider, order.Id, null, ct, durationDays: days);
     }
 
     /// <summary>Order feed for designers: active "SHOSHILINCH/Top" orders first, then newest.</summary>

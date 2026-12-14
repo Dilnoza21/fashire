@@ -53,6 +53,30 @@ services:
     volumes:
       - miniodata:/data
 
+  # Optional: the API itself in a container. Start with:  docker compose --profile api up -d --build
+  # (for day-to-day development run it with `dotnet run` instead, see README).
+  api:
+    profiles: ["api"]
+    build: ./backend
+    container_name: fashire-api
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Development}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-fashion_mvp_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres123}
+      ConnectionStrings__Redis: redis:6379
+      Minio__Endpoint: minio:9000
+      Minio__AccessKey: ${MINIO_ROOT_USER:-minioadmin}
+      Minio__SecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      # Browsers/phones download previews from here, so it must be reachable from outside Docker.
+      Minio__PublicBaseUrl: ${MINIO_PUBLIC_URL:-http://localhost:9000}
+      Ai__AnthropicApiKey: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "${API_PORT:-5000}:5000"
+
 volumes:
   pgdata:
   redisdata:

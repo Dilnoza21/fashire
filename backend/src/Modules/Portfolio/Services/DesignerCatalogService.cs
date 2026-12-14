@@ -6,10 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Fashire.Modules.Portfolio.Services;
 
 public sealed record DesignerCardDto(Guid Id, string FullName, string Specialization, string City, bool IsPro, bool IsPromoted,
-    int CompletedOrdersCount, int SkillScore, int VerifiedWorksCount, IReadOnlyList<string> TopTags, string? CoverImageUrl);
+    int CompletedOrdersCount, int SkillScore, decimal Rating, int RatingCount, int VerifiedWorksCount, IReadOnlyList<string> TopTags,
+    string? CoverImageUrl);
 
 public sealed record DesignerPublicProfileDto(Guid Id, string FullName, string Specialization, string City, string Bio, bool IsPro,
-    bool IsPromoted, int CompletedOrdersCount, int SkillScore, IReadOnlyList<SkillDto> Skills, IReadOnlyList<PortfolioItemDto> Portfolio);
+    bool IsPromoted, int CompletedOrdersCount, int SkillScore, decimal Rating, int RatingCount, IReadOnlyList<SkillDto> Skills,
+    IReadOnlyList<PortfolioItemDto> Portfolio);
 
 /// <summary>Skill rating derived from portfolio tags: verified works weigh 3×, self-uploaded works 1×.</summary>
 public sealed record SkillDto(string Tag, int Score, int VerifiedCount);
@@ -33,6 +35,7 @@ public sealed class DesignerCatalogService(DbContext db)
             .OrderByDescending(p => p.IsPromoted && (p.PromotedUntil == null || p.PromotedUntil > now))
             .ThenByDescending(p => p.IsPro && (p.ProExpiresAt == null || p.ProExpiresAt > now))
             .ThenByDescending(p => p.SkillScore)
+            .ThenByDescending(p => p.Rating)
             .ThenByDescending(p => p.CompletedOrdersCount)
             .ToListAsync(ct);
 
@@ -44,7 +47,7 @@ public sealed class DesignerCatalogService(DbContext db)
         {
             var works = byDesigner.GetValueOrDefault(p.UserId) ?? [];
             return new DesignerCardDto(p.UserId, p.User.FullName, p.Specialization, p.City, p.IsProActive(now), p.IsPromotedActive(now),
-                p.CompletedOrdersCount, p.SkillScore, works.Count(w => w.IsVerifiedWork),
+                p.CompletedOrdersCount, p.SkillScore, p.Rating, p.RatingCount, works.Count(w => w.IsVerifiedWork),
                 BuildSkills(works).Take(4).Select(s => s.Tag).ToList(),
                 works.OrderByDescending(w => w.IsVerifiedWork).ThenByDescending(w => w.CreatedAt).FirstOrDefault()?.ImageUrl);
         });
@@ -64,7 +67,7 @@ public sealed class DesignerCatalogService(DbContext db)
             .OrderByDescending(i => i.IsVerifiedWork).ThenByDescending(i => i.CreatedAt).ToListAsync(ct);
         var now = DateTime.UtcNow;
         return new DesignerPublicProfileDto(p.UserId, p.User.FullName, p.Specialization, p.City, p.Bio, p.IsProActive(now), p.IsPromotedActive(now),
-            p.CompletedOrdersCount, p.SkillScore, BuildSkills(works), works.Select(PortfolioService.ToDto).ToList());
+            p.CompletedOrdersCount, p.SkillScore, p.Rating, p.RatingCount, BuildSkills(works), works.Select(PortfolioService.ToDto).ToList());
     }
 
     public async Task<Result> UpdateMyProfileAsync(Guid designerId, UpdateDesignerProfileRequest req, CancellationToken ct)

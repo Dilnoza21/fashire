@@ -11,8 +11,14 @@ namespace Fashire.Host.Api.Controllers;
 [Route("api/chat")]
 [Authorize]
 [Tags("5. Chat (Anti-Leak)")]
-public sealed class ChatController(ChatService chat, ChatNotifier notifier, ICurrentUser me) : ControllerBase
+public sealed class ChatController(ChatService chat, ChatNotifier notifier, PresenceTracker presence, ICurrentUser me) : ControllerBase
 {
+    /// <summary>Online status from Redis (true while the user has an open SignalR connection). ?userIds=a,b,c</summary>
+    [HttpGet("presence")]
+    public async Task<Dictionary<Guid, bool>> Presence([FromQuery] string userIds) =>
+        await presence.GetAsync(userIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Take(100).ToList());
+
     [HttpGet("conversations")]
     public Task<List<ConversationDto>> Conversations(CancellationToken ct) => chat.GetConversationsAsync(me.Id, ct);
 

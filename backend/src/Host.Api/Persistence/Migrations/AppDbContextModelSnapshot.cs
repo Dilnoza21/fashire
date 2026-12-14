@@ -45,6 +45,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ExternalId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -53,6 +56,24 @@ namespace Fashire.Host.Api.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("ProviderCancelReason")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ProviderCancelTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ProviderCreateTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ProviderPerformTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ProviderPrepareId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ProviderState")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("ReferenceId")
                         .HasColumnType("uuid");
@@ -79,6 +100,8 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.HasIndex("Provider", "ExternalId")
                         .IsUnique()
                         .HasFilter("\"ExternalId\" IS NOT NULL");
+
+                    b.HasIndex("Provider", "ProviderCreateTime");
 
                     b.ToTable("transactions", (string)null);
                 });
@@ -173,6 +196,11 @@ namespace Fashire.Host.Api.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("PreviewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<Guid>("ProposalId")
                         .HasColumnType("uuid");
 
@@ -257,6 +285,45 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.ToTable("disputes", (string)null);
                 });
 
+            modelBuilder.Entity("Fashire.Modules.Contracts.Domain.Review", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DesignerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractId")
+                        .IsUnique();
+
+                    b.HasIndex("DesignerId");
+
+                    b.ToTable("reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_reviews_rating", "\"Rating\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("Fashire.Modules.Identity.Domain.DesignerProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -298,6 +365,13 @@ namespace Fashire.Host.Api.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
+
+                    b.Property<decimal>("Rating")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<int>("RatingCount")
+                        .HasColumnType("integer");
 
                     b.Property<int>("SkillScore")
                         .HasColumnType("integer");
@@ -462,6 +536,11 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<string>("AiSource")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AiStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.PrimitiveCollection<string>("AiTags")
                         .IsRequired()

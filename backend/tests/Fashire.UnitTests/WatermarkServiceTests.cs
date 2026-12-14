@@ -51,3 +51,28 @@ public class WatermarkServiceTests
         Assert.Equal(1200, img.Width);
     }
 }
+
+public class WatermarkDecoderHardeningTests
+{
+    [Fact]
+    public async Task Tiff_uploads_are_not_decoded_and_get_the_placeholder_card()
+    {
+        using var tiff = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(37, 23);
+        using var ms = new MemoryStream();
+        await SixLabors.ImageSharp.ImageExtensions.SaveAsTiffAsync(tiff, ms);
+        ms.Position = 0;
+
+        await using var preview = await new Fashire.Modules.Contracts.Services.WatermarkService().CreatePreviewAsync(ms, "image/tiff", "scan.tif", default);
+        using var result = await SixLabors.ImageSharp.Image.LoadAsync(preview);
+        Assert.NotEqual((37, 23), (result.Width, result.Height)); // placeholder card, not the decoded TIFF
+    }
+
+    [Fact]
+    public async Task Corrupt_images_fall_back_to_the_placeholder_instead_of_throwing()
+    {
+        var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 1, 2, 3 };
+        await using var preview = await new Fashire.Modules.Contracts.Services.WatermarkService()
+            .CreatePreviewAsync(new MemoryStream(bytes), "image/png", "broken.png", default);
+        Assert.True(preview.Length > 0);
+    }
+}

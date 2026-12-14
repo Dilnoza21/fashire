@@ -38,10 +38,11 @@ Clients (sewing factories, clothing brands, shops) post jobs. Designers (pattern
 |---|---|
 | API | ASP.NET Core **.NET 10**, controllers + Swagger, JWT auth |
 | Data | **PostgreSQL 16** + EF Core 10 (migrations, `jsonb`) |
-| Cache / OTP | **Redis 7** (`IDistributedCache`) |
+| Cache / sessions | **Redis 7**: OTP codes, rotating refresh tokens, SignalR backplane, online presence |
 | Files | **MinIO** (S3 API): public `public-previews`, private `private-deliverables` |
-| Real-time | **SignalR** hub `/hubs/chat` |
-| Background jobs | **Hangfire** (PostgreSQL storage), dashboard at `/hangfire` |
+| Real-time | **SignalR** hub `/hubs/chat` (Redis backplane): chat + `ContractUpdated` / `PortfolioItemUpdated` / `PaymentCompleted` events |
+| Background jobs | **Hangfire** (PostgreSQL storage), dashboard at `/hangfire`: watermark previews, AI image tags, auto-release, expiry |
+| Payments | **Payme Merchant API** (JSON-RPC) and **Click SHOP-API** callbacks, plus sandbox adapters |
 | Images | **SixLabors.ImageSharp** (watermarks, thumbnails) |
 | Domain events | **MediatR** notifications (Observer) |
 | AI | **Claude** via the official Anthropic C# SDK (structured outputs + vision), with an offline keyword fallback |
@@ -73,22 +74,25 @@ flowchart LR
 
 ```text
 fashion-freelance-mvp/
-├── docker-compose.yml          # PostgreSQL 16, Redis 7, MinIO
+├── docker-compose.yml          # PostgreSQL 16, Redis 7, MinIO (+ optional "api" profile)
 ├── .env.example
-├── scripts/e2e-smoke.mjs       # end-to-end test against a running API
+├── scripts/
+│   ├── e2e-smoke.mjs           # end-to-end test: REST + real SignalR client + latency
+│   └── payment-callbacks.mjs   # plays Payme / Click against an API with merchant keys
 ├── docs/                       # original technical specification (TZ, PDF)
 └── backend/
+    ├── Dockerfile
     ├── Fashire.slnx
     ├── src/
-    │   ├── Host.Api/           # Program.cs, controllers, ChatHub, Hangfire jobs, seeder, migrations
+    │   ├── Host.Api/           # Program.cs, controllers, ChatHub, presence, job scheduler, seeder, migrations
     │   ├── Shared/             # BaseEntity, Result<T>, integration events, IFileStorage, prices
     │   └── Modules/
     │       ├── Identity/       # users, designer profiles, SMS OTP (Eskiz adapter), JWT
-    │       ├── Portfolio/      # portfolio uploads + AI tags, catalog, Verified Work observer
-    │       ├── Jobs/           # orders, AI TZ, Top boost, proposals (5/month limit)
-    │       ├── Contracts/      # escrow state machine, watermark, disputes, auto-release
+    │       ├── Portfolio/      # portfolio uploads + AI tagging job, catalog, Verified Work observer
+    │       ├── Jobs/           # orders, AI TZ, Top boost (7/14 days), proposals (5/month limit)
+    │       ├── Contracts/      # escrow state machine, watermark job, disputes, reviews, auto-release
     │       ├── Chat/           # AntiLeakFilter + ChatService
-    │       ├── Billing/        # Payme/Click adapters, commission strategies, PRO, ledger
+    │       ├── Billing/        # Payme/Click adapters + merchant callbacks, commission strategies, PRO, ledger
     │       └── AiAssistant/    # Claude adapter + keyword fallback
     └── tests/Fashire.UnitTests # xUnit
 ```
@@ -103,6 +107,8 @@ fashion-freelance-mvp/
 | **Observer** | `ContractApprovedEvent` → balance credit and commission ledger (Billing), Verified Work and skill score (Portfolio), order completed (Jobs). `PaymentCompletedEvent` → fund escrow / Top order / PRO / boost |
 
 Real keys switch the adapters automatically. Without keys, everything runs in **sandbox mode**: the OTP is `12345`, payments succeed in one click, and AI uses keyword rules.
+
+**Background work and real-time updates.** Slow work never blocks a request. Portfolio uploads return at once with `aiStatus: "Pending"`, and contract submissions with `previewStatus: "Processing"`. Hangfire jobs then add the AI tags and build the watermarked preview, and push `PortfolioItemUpdated` / `ContractUpdated` over SignalR. Events raised inside a request are sent only after the database commit, so a client that refetches on the event always sees the new state. TZ generation stays synchronous because the client is waiting for the result on screen.
 
 ## Quick start
 
@@ -120,6 +126,8 @@ docker compose up -d
 cd backend
 dotnet run --project src/Host.Api      # Development profile → http://localhost:5000
 ```
+
+Prefer containers only? `docker compose --profile api up -d --build` builds `backend/Dockerfile` and runs the API on port 5000 next to the infrastructure.
 
 | URL | What |
 |---|---|
@@ -152,6 +160,8 @@ curl -X POST localhost:5000/api/auth/demo-login -H "Content-Type: application/js
 
 Regular sign-up flow: `POST /api/auth/send-otp {"phone":"+998901234567"}` → `POST /api/auth/verify-otp {"phone":"…","code":"12345","role":"Designer","fullName":"…"}`.
 
+Every login returns an `accessToken` (valid 60 minutes) and a `refreshToken` (valid 30 days, stored hashed in Redis). `POST /api/auth/refresh {"refreshToken":"…"}` returns a new pair and invalidates the old refresh token. `POST /api/auth/logout` revokes it.
+
 ## Configuration
 
 Settings live in `backend/src/Host.Api/appsettings.json`. Override any of them with environment variables in the form `Section__Key`.
@@ -159,17 +169,18 @@ Settings live in `backend/src/Host.Api/appsettings.json`. Override any of them w
 | Key | Default | Purpose |
 |---|---|---|
 | `ConnectionStrings__Postgres` | `Host=localhost;Port=5432;…` | PostgreSQL |
-| `ConnectionStrings__Redis` | `localhost:6379` | Redis (OTP codes) |
+| `ConnectionStrings__Redis` | `localhost:6379` | Redis (OTP, refresh tokens, SignalR backplane, presence) |
 | `Jwt__Secret` | dev value | **Change in production** (≥ 32 chars) |
+| `Jwt__AccessTokenMinutes` / `Jwt__RefreshTokenDays` | `60` / `30` | token lifetimes |
 | `Auth__EnableDemoLogin` | `true` only in Development | one-click demo login |
 | `Sms__EskizEmail`, `Sms__EskizPassword` | empty → sandbox | Eskiz.uz SMS; when set, real random OTPs are sent |
-| `Payments__Payme__MerchantId`, `…__SecretKey` | empty → sandbox | real Payme checkout links |
-| `Payments__Click__ServiceId`, `…__MerchantId`, `…__SecretKey` | empty → sandbox | real Click checkout links |
-| `Payments__WebhookSecret` | `dev-webhook-secret` | HMAC secret for payment webhooks |
+| `Payments__Payme__MerchantId`, `…__SecretKey` | empty → sandbox | real Payme checkout + Merchant API key |
+| `Payments__Click__ServiceId`, `…__MerchantId`, `…__SecretKey` | empty → sandbox | real Click checkout + SHOP-API signature key |
+| `Payments__Payme__AllowedIps__0…`, `Payments__Click__AllowedIps__0…` | empty → any IP | provider callback IPs or CIDR ranges. **Set in production** |
 | `Ai__AnthropicApiKey` | empty → keyword fallback | Claude for TZ generation and image tagging |
 | `Ai__Model` / `Ai__Effort` | `claude-opus-5-5` / `low` | model and effort level |
-| `Minio__Endpoint`, `Minio__PublicBaseUrl` | `localhost:9000` | object storage |
-| `Hangfire__Enabled` | `true` | background jobs |
+| `Minio__Endpoint`, `Minio__PublicBaseUrl` | `localhost:9000` | object storage (`PublicBaseUrl` is what browsers and phones see; presigned links are signed for it) |
+| `Hangfire__Enabled` | `true` | background jobs (when `false`, jobs run in-process right away) |
 
 ## API overview
 
@@ -177,17 +188,22 @@ All endpoints are documented in Swagger. Errors use `application/problem+json` w
 
 | Area | Endpoints |
 |---|---|
-| **Auth** | `POST /api/auth/send-otp` · `POST /api/auth/verify-otp` · `POST /api/auth/demo-login` · `GET /api/auth/me` |
-| **Designers** | `GET /api/designers` (promoted → PRO → skill) · `GET /api/designers/{id}` · `PUT /api/designers/me` |
-| **Portfolio** | `POST /api/portfolio` (multipart, AI tags) · `GET /api/portfolio/designer/{id}` · `GET /api/portfolio/my` · `DELETE /api/portfolio/{id}` |
-| **Orders** | `POST /api/orders/generate-tz` · `POST /api/orders` (`makeUrgentTop`) · `GET /api/orders` (feed, urgent first) · `GET /api/orders/my` · `GET /api/orders/{id}` · `POST /api/orders/{id}/boost-top` · `POST /api/orders/{id}/cancel` |
+| **Auth** | `POST /api/auth/send-otp` · `POST /api/auth/verify-otp` · `POST /api/auth/demo-login` · `POST /api/auth/refresh` · `POST /api/auth/logout` · `GET /api/auth/me` |
+| **Designers** | `GET /api/designers` (promoted → PRO → skill → rating) · `GET /api/designers/{id}` · `GET /api/designers/{id}/reviews` · `PUT /api/designers/me` |
+| **Portfolio** | `POST /api/portfolio` (multipart, AI tags in the background) · `GET /api/portfolio/designer/{id}` · `GET /api/portfolio/my` · `DELETE /api/portfolio/{id}` |
+| **Orders** | `POST /api/orders/generate-tz` · `POST /api/orders` (`makeUrgentTop`, `topDurationDays` 7/14) · `GET /api/orders` (feed, urgent first) · `GET /api/orders/my` · `GET /api/orders/{id}` · `POST /api/orders/{id}/boost-top` (`durationDays`) · `POST /api/orders/{id}/cancel` |
 | **Proposals** | `POST /api/orders/{id}/proposals` · `GET /api/orders/{id}/proposals` (PRO first) · `GET /api/proposals/my` · `POST /api/proposals/{id}/accept` → contract · `POST /api/proposals/{id}/reject` |
-| **Contracts** | `GET /api/contracts/my` · `GET /api/contracts/{id}` · `POST …/fund` · `POST …/submit` (multipart) · `POST …/approve` · `POST …/dispute` · `GET …/deliverable` (presigned URL) |
-| **Chat** | `GET /api/chat/conversations` · `GET /api/chat/{orderId}/messages?peerId=` · `POST /api/chat/messages` (REST fallback) |
-| **Billing** | `GET /api/billing/pricing` · `POST /api/billing/pro` · `POST /api/billing/designer-boost` · `POST /api/billing/withdraw` · `GET /api/billing/transactions` · `POST /api/billing/webhooks/{provider}` |
+| **Contracts** | `GET /api/contracts/my` · `GET /api/contracts/{id}` · `POST …/fund` · `POST …/submit` (multipart) · `POST …/approve` · `POST …/review` (1–5 stars) · `POST …/dispute` · `GET …/deliverable` (presigned URL) |
+| **Chat** | `GET /api/chat/conversations` · `GET /api/chat/presence?userIds=` · `GET /api/chat/{orderId}/messages?peerId=` · `POST /api/chat/messages` (REST fallback) |
+| **Billing** | `GET /api/billing/pricing` · `POST /api/billing/pro` · `POST /api/billing/designer-boost` (`durationDays`) · `POST /api/billing/withdraw` · `GET /api/billing/transactions` |
+| **Provider callbacks** | `POST /api/billing/payme` (Payme Merchant API) · `POST /api/billing/click/prepare` · `POST /api/billing/click/complete` |
 | **Admin** | `GET /api/admin/stats` · `GET /api/admin/disputes` · `GET /api/admin/disputes/{id}` · `POST /api/admin/disputes/{id}/resolve` · `GET /api/admin/blocked-messages` · `GET /api/admin/users` · `POST /api/admin/users/{id}/unmute` |
 
-Payment endpoints take `{"provider": "payme" | "click"}`. In sandbox mode the response is already `Completed`. With real keys it returns a `checkoutUrl`, and the payment is confirmed by the webhook. Webhooks are verified with HMAC-SHA256 (`X-Signature` header) and processed **idempotently**.
+Payment endpoints take `{"provider": "payme" | "click"}`. In sandbox mode the response is already `Completed`. With real keys it is `Pending` with a `checkoutUrl`, and the provider confirms it server to server:
+
+- **Payme Merchant API** (`/api/billing/payme`, JSON-RPC 2.0): `CheckPerformTransaction`, `CreateTransaction`, `PerformTransaction`, `CancelTransaction`, `CheckTransaction`, `GetStatement`. Uses Basic auth `Paycom:{key}`, amounts in tiyin, the account field `transaction_id`, Payme's error codes (`-31001`, `-31003`, `-31007`, `-31008`, `-31050`, `-31051`, `-32504`…) and the 12-hour create timeout. A performed payment cannot be cancelled through Payme; refunds go through the dispute flow.
+- **Click SHOP-API** (`/api/billing/click/prepare` and `/complete`, form-encoded): MD5 `sign_string` check, `merchant_prepare_id` round trip, and Click's error codes (`-1`, `-2`, `-4`, `-5`, `-6`, `-9`).
+- Both are **idempotent**: a repeated callback never applies a purchase twice. Both check the caller's IP against `AllowedIps`. When the API runs behind a reverse proxy, `X-Forwarded-For` is honoured.
 
 ## Real-time chat (SignalR)
 
@@ -200,6 +216,11 @@ Connect to `/hubs/chat?access_token=<JWT>`.
 | server → receiver | `ReceiveMessage` | message |
 | server → sender | `MessageSent` | `{ message, delivered: true }` |
 | server → sender | `MessageBlocked` | `{ message, delivered: false, warning, violationCount, mutedUntil }` |
+| server → both parties | `ContractUpdated` | `{ contractId, orderId, status, previewStatus }`. Refetch `GET /api/contracts/{id}` |
+| server → designer | `PortfolioItemUpdated` | portfolio item (AI tags ready) |
+| server → payer | `PaymentCompleted` | `{ transactionId, purpose, amount, provider, referenceId }` |
+
+Online status: a user is online while they have an open hub connection. Counters live in Redis, so they are shared by every API instance. Query them with `GET /api/chat/presence?userIds=a,b`.
 
 A chat opens between an order's client and any designer who sent a proposal to it. Blocked messages are stored with `IsBlocked = true` for the admin journal and are never delivered. Anti-Leak stays active until the contract between the two parties is **Approved**.
 
@@ -211,8 +232,10 @@ A chat opens between an order's client and any designer who sent a proposal to i
 |---|---|---|---|
 | Deal commission | Designer | **10%** (free plan), **5%** (PRO) | at release: `Commission = Total × Rate`, `DesignerNet = Total − Commission` (rate from the designer's PRO status at release time) |
 | PRO account | Designer | **49 000 so'm / 30 days** | 5% commission, unlimited proposals (free plan: 5/month), proposals listed first |
-| Top order | Client | **29 000 so'm / 7 days** | `SHOSHILINCH` badge, top of the order feed |
-| Designer boost | Designer | **25 000 so'm / 7 days** | top of the designer catalog |
+| Top order | Client | **29 000 so'm / 7 days**, 58 000 / 14 days | `SHOSHILINCH` badge, top of the order feed |
+| Designer boost | Designer | **25 000 so'm / 7 days**, 50 000 / 14 days | top of the designer catalog |
+
+The TZ allows ads for 7 or 14 days but prices only the 7-day option. The 14-day price is set to exactly 2× in `Shared/Payments/Money.cs`; change it there.
 
 Renewing PRO or a boost early **extends** the current period. An hourly Hangfire job switches off expired flags.
 
@@ -222,7 +245,7 @@ Renewing PRO or a boost early **extends** the current period. An hourly Hangfire
 stateDiagram-v2
     [*] --> AwaitingFunding: client accepts proposal
     AwaitingFunding --> Funded: Payme/Click payment confirmed
-    Funded --> Submitted: designer uploads work (watermarked preview)
+    Funded --> Submitted: designer uploads work (preview job)
     Submitted --> Submitted: re-upload
     Submitted --> Approved: client approves / auto after 5 days
     Funded --> Disputed
@@ -233,10 +256,11 @@ stateDiagram-v2
     Refunded --> [*]
 ```
 
-- **Submit:** the original goes to the private bucket. A downscaled (≤ 1200px, JPEG q60) copy with a diagonal `PREVIEW - PLATFORM ESCROW` grid goes to the public bucket. Non-image files (PDF, DXF patterns…) get a placeholder card.
+- **Submit:** the original goes to the private bucket and the contract shows `previewStatus: "Processing"`. A Hangfire job writes a downscaled (≤ 1200px, JPEG q60) copy with a diagonal `PREVIEW - PLATFORM ESCROW` grid to the public bucket, sets `previewStatus: "Ready"` and starts the 5-day auto-release clock. Non-image files (PDF, DXF patterns…) get a placeholder card. The client can approve only once the preview is ready.
 - **Approve:** the commission is kept, the net amount is credited to `AvailableBalance`, and ledger rows (`EscrowRelease`, `CommissionFee`) are written. A clean thumbnail becomes a **Verified Work** portfolio item, `CompletedOrdersCount` and `SkillScore` go up, and the order becomes `Completed`.
 - **Original file:** available to the client only after approval, as a 15-minute **presigned URL**. The designer and admin (for disputes) can always open it.
-- **Auto-release:** an hourly Hangfire job approves `Submitted` contracts whose `AutoReleaseAt` (submit + 5 days) has passed.
+- **Auto-release:** an hourly Hangfire job approves `Submitted` contracts whose `AutoReleaseAt` (preview ready + 5 days) has passed.
+- **Rating:** after approval the client can rate the designer once (1–5 stars and a comment). The average and count are shown in the catalog, the profile and proposals. Skills are derived from verified-work tags rather than stored as separate JSON.
 
 ### Anti-Leak filter
 
@@ -257,14 +281,23 @@ Prices are allowed: `1 500 000 so'm`, `2.000.000`, `1500000 сум`. The third v
 ## Testing
 
 ```bash
-# Unit tests: Anti-Leak, commission, escrow state machine, proposal limits, mutes, watermark, AI fallback
+# Unit tests (73): Anti-Leak, commission, escrow state machine, proposal limits, mutes, watermark + decoder hardening,
+# AI fallback, Click signatures, Payme auth, IP allow-list, ratings, ad pricing
 cd backend && dotnet test
 
-# End-to-end against a running API (Development mode): 29 checks, safe to re-run
-node scripts/e2e-smoke.mjs              # or: node scripts/e2e-smoke.mjs http://localhost:5000
+# End-to-end against a running API (Development mode): 44 checks, safe to re-run
+cd scripts && npm install
+node e2e-smoke.mjs                      # or: node e2e-smoke.mjs http://localhost:5000
+
+# Payme / Click callbacks against a second API instance that has (test) merchant keys
+#   start it with: Urls=http://localhost:5001 Payments__Payme__MerchantId=test-merchant Payments__Payme__SecretKey=payme-test-key
+#                  Payments__Click__ServiceId=777 Payments__Click__MerchantId=888 Payments__Click__SecretKey=click-test-key
+node payment-callbacks.mjs http://localhost:5001      # 27 checks
 ```
 
-The E2E script walks the full happy path: OTP sign-up → AI TZ → order with Top boost → proposals (PRO first) → blocked phone and Telegram messages → escrow funding → watermarked submit → approval with a 5% commission → designer balance → Verified Work → presigned original. It then runs a dispute that the admin refunds, and checks the admin finance stats.
+The E2E script walks the full happy path: OTP sign-up → refresh-token rotation and logout → SignalR connections and presence → AI TZ → order with a 14-day Top boost → proposals (PRO first) → blocked phone, Telegram and card messages (REST and hub) → a real-time hub message (latency measured) → portfolio upload tagged by the background job → escrow funding (`ContractUpdated` pushed) → submit, with the preview built by a Hangfire job → approval with a 5% commission → designer balance → Verified Work → presigned original → rating. It then runs a dispute that the admin refunds, buys a 14-day designer boost, checks the admin finance stats, and measures REST latency.
+
+Measured on a laptop (Docker infrastructure, API in Development): hub message delivery **≈ 20 ms** (target < 1 s), REST average **≈ 6 ms**, p95 **≈ 8 ms** (target < 300 ms). This is a single-user smoke measurement, not a load test.
 
 ## Troubleshooting
 
@@ -272,20 +305,22 @@ The E2E script walks the full happy path: OTP sign-up → AI TZ → order with T
 |---|---|
 | `password authentication failed for user "postgres"` | A local PostgreSQL already uses port 5432. Set `POSTGRES_PORT=5433` in `.env`, run `docker compose up -d`, and start the API with the environment variable `ConnectionStrings__Postgres` set to `Host=localhost;Port=5433;Database=fashion_mvp_db;Username=postgres;Password=postgres123`. |
 | `pull access denied for minio/minio` | MinIO no longer publishes community images on Docker Hub. The compose file defaults to `cgr.dev/chainguard/minio:latest`. Override it with `MINIO_IMAGE=` in `.env` if needed. |
-| Previews show stripes instead of text | The host has no fonts installed (slim Linux images). Install a font package such as `fonts-dejavu-core`. |
+| Previews show stripes instead of text | The host has no fonts installed (slim Linux images). Install a font package such as `fonts-dejavu-core` (the API Dockerfile already does). |
+| Preview links from the API container don't open | `Minio__PublicBaseUrl` must be an address the browser or phone can reach (default `http://localhost:9000`; set `MINIO_PUBLIC_URL` in `.env`). |
 | `localhost:5000` refused from Node or a browser | The API listens on `http://*:5000` (IPv4 and IPv6). Make sure nothing else is using port 5000. |
 
 ## Roadmap
 
 - [x] Infrastructure (Docker Compose), sandbox adapters (Payme/Click, SMS, AI)
-- [x] Backend: auth, portfolio + AI tags, orders + AI TZ, proposals, Anti-Leak chat, escrow + watermark, commission, PRO/boosts, disputes, Hangfire jobs, seed data
-- [x] Unit tests and E2E smoke test
+- [x] Backend: auth with refresh tokens, portfolio + AI tags, orders + AI TZ, proposals, Anti-Leak chat, escrow + watermark, commission, PRO/boosts (7/14 days), disputes, ratings, Hangfire jobs, seed data
+- [x] Payme Merchant API and Click SHOP-API callbacks, Redis SignalR backplane and presence, API Dockerfile
+- [x] Unit tests, E2E smoke test (REST + SignalR), payment callback test
 - [ ] **Web** (Next.js 15): login with demo buttons, client cabinet (AI TZ, Top checkbox, proposals, payment modal, chat, approve/dispute), public designer portfolio, admin panel
 - [ ] **Mobile** (Flutter): order feed, proposals, chat with Anti-Leak banner, work upload, portfolio, PRO/boost purchase
-- [ ] Production: Payme Merchant API (JSON-RPC) and Click SHOP-API callbacks, split payments, refresh tokens, rate limiting, Dockerfile for the API
+- [ ] Production hardening: rate limiting, real payouts (withdrawal is sandbox), Payme/Click fiscalization data, a load test, ImageSharp upgrade (see below)
 
 ## Notes and licenses
 
-- Third-party licenses: **SixLabors.ImageSharp** uses the Six Labors Split License (free for open source and for companies under USD 1M annual revenue). **MinIO** is AGPLv3. **MediatR** is pinned to 12.x (Apache-2.0).
+- Third-party licenses: **SixLabors.ImageSharp** uses the Six Labors Split License (free for open source and for companies under USD 1M annual revenue). The project stays on **3.1.12** because 3.2+ needs a license key at build time. The known 3.1.x advisories are all in code paths the API never runs: TIFF is never decoded or encoded, ICC metadata is skipped, and HistogramEqualization is unused (see `WatermarkService.SafeDecoder` and `Directory.Build.props`). Upgrade once a license decision is made. **MinIO** is AGPLv3. **MediatR** is pinned to 12.x (Apache-2.0).
 - When Claude declines a request or the API fails, the AI module falls back to keyword rules, so the platform never blocks on AI.
 - Personal data stays in the deployment's own PostgreSQL and MinIO. For production, host them in Uzbekistan as required by the *Law on Personal Data* (see the TZ in `docs/`).

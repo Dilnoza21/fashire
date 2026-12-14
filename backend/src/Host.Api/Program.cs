@@ -22,6 +22,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Minio;
+using Fashire.Modules.Contracts.Jobs;
+using Fashire.Modules.Portfolio.Jobs;
+using Fashire.Modules.Billing.Gateways;
+using Fashire.Shared.Jobs;
+using Fashire.Shared.Realtime;
+using Microsoft.AspNetCore.HttpOverrides;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -30,11 +37,18 @@ var postgres = config.GetConnectionString("Postgres")!;
 // ---------- Persistence ----------
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(postgres, npg => npg.EnableRetryOnFailure(3)));
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AppDbContext>());
+// ---------- Redis: OTP codes + refresh tokens (IDistributedCache), SignalR backplane, presence ----------
+var redisConnection = config.GetConnectionString("Redis")!;
+var redisOptions = ConfigurationOptions.Parse(redisConnection);
+redisOptions.AbortOnConnectFail = false;
+var redis = await ConnectionMultiplexer.ConnectAsync(redisOptions);
+builder.Services.AddSingleton<IConnectionMultiplexer>(redis);
 builder.Services.AddStackExchangeRedisCache(o =>
 {
-    o.Configuration = config.GetConnectionString("Redis");
     o.InstanceName = "fashire:";
+    o.ConnectionMultiplexerFactory = () => Task.FromResult<IConnectionMultiplexer>(redis);
 });
+builder.Services.AddSingleton<PresenceTracker>();
 
 // ---------- Storage (MinIO / S3) ----------
 builder.Services.Configure<MinioOptions>(config.GetSection(MinioOptions.Section));
@@ -58,7 +72,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<DatabaseSeeder>();
 builder.Services.AddScoped<MaintenanceJobs>();
+builder.Services.AddScoped<PortfolioAiTaggingJob>();
+builder.Services.AddScoped<ContractPreviewJob>();
 builder.Services.AddSingleton<ChatNotifier>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 // ---------- Auth (JWT, also for SignalR via ?access_token=) ----------
 var jwt = config.GetSection(JwtOptions.Section).Get<JwtOptions>()!;
@@ -89,7 +106,16 @@ builder.Services.AddAuthorization();
 
 // ---------- API, SignalR, CORS, Swagger ----------
 builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    // Redis backplane: messages reach users connected to any API instance.
+    .AddStackExchangeRedis(o =>
+    {
+        o.Configuration.ChannelPrefix = RedisChannel.Literal("fashire-signalr");
+        o.ConnectionFactory = _ => Task.FromResult<IConnectionMultiplexer>(redis);
+    });
+// Behind a reverse proxy (nginx on the same host) the real client IP is needed for the Payme/Click IP allow-lists.
+builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 60 * 1024 * 1024);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 60 * 1024 * 1024);
 
@@ -134,7 +160,12 @@ if (hangfireEnabled)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
         .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(postgres)));
-    builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
+    builder.Services.AddHangfireServer(o => o.WorkerCount = 4);
+    builder.Services.AddSingleton<IJobScheduler, HangfireJobScheduler>();
+}
+else
+{
+    builder.Services.AddSingleton<IJobScheduler, InlineJobScheduler>();
 }
 
 var app = builder.Build();
@@ -142,6 +173,7 @@ var app = builder.Build();
 // ---------- Startup: migrate, buckets, seed ----------
 await InitializeAsync(app);
 
+app.UseForwardedHeaders();
 app.UseSwagger();
 app.UseSwaggerUI(o =>
 {
@@ -189,6 +221,13 @@ static async Task InitializeAsync(WebApplication app)
     catch (Exception ex) { log.LogError(ex, "MinIO bucket initialization failed – file uploads will not work until MinIO is reachable"); }
 
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(CancellationToken.None);
+
+    try { await app.Services.GetRequiredService<PresenceTracker>().ResetAsync(); }
+    catch (Exception ex) { log.LogWarning(ex, "Redis unavailable – presence not reset"); }
+
+    var payments = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PaymentOptions>>().Value;
+    if (payments.Payme.IsConfigured && payments.Payme.AllowedIps.Length == 0 || payments.Click.IsConfigured && payments.Click.AllowedIps.Length == 0)
+        log.LogWarning("Payment callbacks accept any source IP: set Payments:Payme:AllowedIps / Payments:Click:AllowedIps in production");
 }
 
 public partial class Program;

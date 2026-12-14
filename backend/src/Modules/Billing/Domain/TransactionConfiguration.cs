@@ -15,6 +15,7 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         b.Property(x => x.ExternalId).HasMaxLength(100);
         b.Property(x => x.CheckoutUrl).HasMaxLength(1000);
         b.HasIndex(x => x.UserId);
+        b.HasIndex(x => new { x.Provider, x.ProviderCreateTime });
         b.HasIndex(x => x.ContractId);
         b.HasIndex(x => new { x.Provider, x.ExternalId }).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
     }

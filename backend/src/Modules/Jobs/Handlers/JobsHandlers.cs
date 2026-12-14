@@ -12,7 +12,7 @@ public sealed class TopOrderPaidHandler(DbContext db) : INotificationHandler<Pay
         if (e.Purpose != PaymentPurpose.TopOrderBoost || e.ReferenceId is null) return;
         // FindAsync also sees an order that was added in the same unit of work (create + pay in one request).
         var order = await db.Set<Order>().FindAsync([e.ReferenceId.Value], ct);
-        order?.MakeUrgentTop(DateTime.UtcNow);
+        order?.MakeUrgentTop(DateTime.UtcNow, e.DurationDays ?? Fashire.Shared.Payments.Prices.BoostDurationDays);
     }
 }
 

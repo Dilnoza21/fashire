@@ -26,11 +26,11 @@ public class Order : BaseEntity
 
     public bool IsUrgentActive(DateTime now) => IsUrgentTop && (UrgentUntil is null || UrgentUntil > now);
 
-    public void MakeUrgentTop(DateTime now)
+    public void MakeUrgentTop(DateTime now, int days = Prices.BoostDurationDays)
     {
         var from = IsUrgentActive(now) && UrgentUntil > now ? UrgentUntil!.Value : now;
         IsUrgentTop = true;
-        UrgentUntil = from.AddDays(Prices.BoostDurationDays);
+        UrgentUntil = from.AddDays(days);
     }
 }
 

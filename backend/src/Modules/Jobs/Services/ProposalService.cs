@@ -8,7 +8,7 @@ namespace Fashire.Modules.Jobs.Services;
 public sealed record SubmitProposalRequest(decimal ProposedPrice, int ProposedDays, string CoverLetter);
 
 public sealed record ProposalDto(Guid Id, Guid OrderId, string OrderTitle, Guid DesignerId, string DesignerName, bool DesignerIsPro,
-    int DesignerCompletedOrders, int DesignerSkillScore, decimal ProposedPrice, int ProposedDays, string CoverLetter,
+    int DesignerCompletedOrders, int DesignerSkillScore, decimal DesignerRating, decimal ProposedPrice, int ProposedDays, string CoverLetter,
     bool IsProPriority, string Status, DateTime CreatedAt);
 
 public sealed class ProposalService(DbContext db)
@@ -79,10 +79,10 @@ public sealed class ProposalService(DbContext db)
             {
                 P = p, OrderTitle = p.Order.Title,
                 Designer = db.Set<DesignerProfile>().Where(d => d.UserId == p.DesignerId)
-                    .Select(d => new { d.User.FullName, d.IsPro, d.ProExpiresAt, d.CompletedOrdersCount, d.SkillScore }).First(),
+                    .Select(d => new { d.User.FullName, d.IsPro, d.ProExpiresAt, d.CompletedOrdersCount, d.SkillScore, d.Rating }).First(),
             }).ToListAsync(ct);
         return rows.Select(r => new ProposalDto(r.P.Id, r.P.OrderId, r.OrderTitle, r.P.DesignerId, r.Designer.FullName,
             r.Designer.IsPro && (r.Designer.ProExpiresAt == null || r.Designer.ProExpiresAt > now), r.Designer.CompletedOrdersCount,
-            r.Designer.SkillScore, r.P.ProposedPrice, r.P.ProposedDays, r.P.CoverLetter, r.P.IsProPriority, r.P.Status.ToString(), r.P.CreatedAt)).ToList();
+            r.Designer.SkillScore, r.Designer.Rating, r.P.ProposedPrice, r.P.ProposedDays, r.P.CoverLetter, r.P.IsProPriority, r.P.Status.ToString(), r.P.CreatedAt)).ToList();
     }
 }

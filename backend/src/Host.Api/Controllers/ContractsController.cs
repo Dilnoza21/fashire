@@ -25,7 +25,7 @@ public sealed class ContractsController(ContractService contracts, ICurrentUser 
     public async Task<ActionResult> Fund(Guid id, FundContractRequest req, CancellationToken ct) =>
         (await contracts.FundAsync(me.Id, id, req.Provider, ct)).ToActionResult();
 
-    /// <summary>Designer uploads the result. Original → private bucket, watermarked low-res preview → public bucket. → Submitted.</summary>
+    /// <summary>Designer uploads the result → Submitted. Original → private bucket; a Hangfire job then builds the watermarked low-res preview (previewStatus Processing → Ready, "ContractUpdated" event).</summary>
     [HttpPost("{id:guid}/submit"), Authorize(Roles = Roles.Designer), Consumes("multipart/form-data")]
     [RequestSizeLimit(ContractService.MaxDeliverableBytes + 1_000_000)]
     public async Task<ActionResult> Submit(Guid id, [FromForm] SubmitWorkForm form, CancellationToken ct)
@@ -35,9 +35,14 @@ public sealed class ContractsController(ContractService contracts, ICurrentUser 
         return (await contracts.SubmitAsync(me.Id, id, file, ct)).ToActionResult();
     }
 
-    /// <summary>Client accepts the work: 5% (PRO) / 10% commission is kept, the rest goes to the designer balance, Verified Work is added.</summary>
+    /// <summary>Client accepts the work (preview must be Ready): 5% (PRO) / 10% commission is kept, the rest goes to the designer balance, Verified Work is added.</summary>
     [HttpPost("{id:guid}/approve"), Authorize(Roles = Roles.Client)]
     public async Task<ActionResult> Approve(Guid id, CancellationToken ct) => (await contracts.ApproveAsync(me.Id, id, ct)).ToActionResult();
+
+    /// <summary>Client rates the designer (1–5) once the contract is Approved.</summary>
+    [HttpPost("{id:guid}/review"), Authorize(Roles = Roles.Client)]
+    public async Task<ActionResult> Review(Guid id, AddReviewRequest req, CancellationToken ct) =>
+        (await contracts.AddReviewAsync(me.Id, id, req, ct)).ToActionResult(StatusCodes.Status201Created);
 
     /// <summary>Client or designer opens a dispute (from Funded or Submitted).</summary>
     [HttpPost("{id:guid}/dispute")]

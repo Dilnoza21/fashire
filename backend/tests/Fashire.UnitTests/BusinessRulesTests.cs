@@ -65,7 +65,8 @@ public class EscrowStateMachineTests
         var now = DateTime.UtcNow;
         var c = new Contract { TotalAmount = 1_000_000m };
         Assert.True(c.Fund(now).IsSuccess);
-        Assert.True(c.Submit("p.jpg", "http://x/p.jpg", "o.png", "o.png", "image/png", now).IsSuccess);
+        Assert.True(c.Submit("o.png", "o.png", "image/png", now).IsSuccess);
+        Assert.True(c.SetPreviewReady("o.png", "p.jpg", "http://x/p.jpg", now));
         Assert.Equal(now.AddDays(5), c.AutoReleaseAt);
         Assert.True(c.Approve(10m, 100_000m, 900_000m, now).IsSuccess);
         Assert.Equal(ContractStatus.Approved, c.Status);

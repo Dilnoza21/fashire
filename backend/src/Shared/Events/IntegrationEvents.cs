@@ -33,6 +33,7 @@ public sealed record PaymentCompletedEvent(
     PaymentPurpose Purpose,
     Guid? ReferenceId,
     decimal Amount,
-    string Provider) : INotification;
+    string Provider,
+    int? DurationDays) : INotification;
 
 public enum PaymentPurpose { EscrowDeposit, ProSubscription, TopOrderBoost, DesignerBoost }

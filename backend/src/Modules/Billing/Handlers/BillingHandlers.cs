@@ -15,7 +15,7 @@ public sealed class ApplyDesignerPurchaseHandler(DbContext db) : INotificationHa
         var profile = await db.Set<DesignerProfile>().FirstOrDefaultAsync(p => p.UserId == e.UserId, ct);
         if (profile is null) return;
         if (e.Purpose == PaymentPurpose.ProSubscription) profile.ActivatePro(DateTime.UtcNow);
-        else profile.Promote(DateTime.UtcNow);
+        else profile.Promote(DateTime.UtcNow, e.DurationDays ?? Fashire.Shared.Payments.Prices.BoostDurationDays);
     }
 }
 

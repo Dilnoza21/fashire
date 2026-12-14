@@ -9,11 +9,24 @@ namespace Fashire.Host.Api.Hubs;
 /// <summary>
 /// Real-time chat at /hubs/chat. Connect with ?access_token=JWT.
 /// Client → server: SendMessage({orderId, receiverId?, content}), Typing(orderId, receiverId).
-/// Server → client: "ReceiveMessage"(message), "MessageSent"(result), "MessageBlocked"(result), "Typing"({orderId, userId}).
+/// Server → client: "ReceiveMessage"(message), "MessageSent"(result), "MessageBlocked"(result), "Typing"({orderId, userId}),
+/// plus app events "ContractUpdated", "PortfolioItemUpdated", "PaymentCompleted" (see RealtimeEvents).
 /// </summary>
 [Authorize]
-public sealed class ChatHub(ChatService chat, ChatNotifier notifier, ICurrentUser currentUser) : Hub
+public sealed class ChatHub(ChatService chat, ChatNotifier notifier, ICurrentUser currentUser, PresenceTracker presence) : Hub
 {
+    public override async Task OnConnectedAsync()
+    {
+        await presence.ConnectedAsync(currentUser.Id);
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        await presence.DisconnectedAsync(currentUser.Id);
+        await base.OnDisconnectedAsync(exception);
+    }
+
     public async Task<SendMessageResult> SendMessage(SendMessageRequest request)
     {
         var result = await chat.SendAsync(currentUser.Id, request, Context.ConnectionAborted);

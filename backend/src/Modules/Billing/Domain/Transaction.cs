@@ -24,6 +24,19 @@ public class Transaction : BaseEntity
     public string? ExternalId { get; set; }
     public string? CheckoutUrl { get; set; }
     public DateTime? CompletedAt { get; set; }
+    /// <summary>For ads (Top order / designer boost): 7 or 14 days.</summary>
+    public int? DurationDays { get; set; }
+
+    // ---- Provider protocol state (Payme Merchant API / Click SHOP-API) ----
+    /// <summary>Payme state: 1 created, 2 performed, -1 cancelled before perform, -2 cancelled after perform.</summary>
+    public int? ProviderState { get; set; }
+    /// <summary>Payme "time" of CreateTransaction (ms since epoch).</summary>
+    public long? ProviderCreateTime { get; set; }
+    public DateTime? ProviderPerformTime { get; set; }
+    public DateTime? ProviderCancelTime { get; set; }
+    public int? ProviderCancelReason { get; set; }
+    /// <summary>Click merchant_prepare_id returned from Prepare and checked on Complete.</summary>
+    public long? ProviderPrepareId { get; set; }
 
     public static TransactionType TypeOf(PaymentPurpose p) => p switch
     {
@@ -44,6 +57,13 @@ public class Transaction : BaseEntity
     };
 
     /// <summary>Idempotent completion: returns false if it was already completed.</summary>
+    public bool MarkFailed()
+    {
+        if (Status != TransactionStatus.Pending) return false;
+        Status = TransactionStatus.Failed;
+        return true;
+    }
+
     public bool MarkCompleted(string? externalId, DateTime now)
     {
         if (Status == TransactionStatus.Completed) return false;

@@ -3,28 +3,30 @@ using Fashire.Modules.Billing.Gateways;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Shared.Events;
 using Fashire.Shared.Payments;
+using Fashire.Shared.Realtime;
 using Fashire.Shared.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fashire.Modules.Billing.Services;
 
-public sealed record PayRequest(string? Provider);
+public sealed record PayRequest(string? Provider, int? DurationDays = null);
 public sealed record WithdrawRequest(decimal Amount, string? CardMask);
 public sealed record PaymentResultDto(Guid TransactionId, string Status, string Provider, decimal Amount, string Purpose, string? CheckoutUrl, bool Sandbox);
 public sealed record TransactionDto(Guid Id, string Type, string Status, string Provider, decimal Amount, Guid? ContractId, Guid? ReferenceId, DateTime CreatedAt, DateTime? CompletedAt);
-public sealed record PricingDto(decimal ProMonthly, decimal TopOrder7Days, decimal DesignerBoost7Days, decimal StandardCommissionPercent,
-    decimal ProCommissionPercent, int FreeMonthlyProposals, int AutoReleaseDays, bool PaymentsSandbox);
+public sealed record PricingDto(decimal ProMonthly, decimal TopOrder7Days, decimal TopOrder14Days, decimal DesignerBoost7Days,
+    decimal DesignerBoost14Days, decimal StandardCommissionPercent, decimal ProCommissionPercent, int FreeMonthlyProposals,
+    int AutoReleaseDays, bool PaymentsSandbox);
 
 /// <summary>
 /// Single entry point for all money-in flows. Creates a pending Transaction, asks the gateway adapter for a checkout,
 /// and – when the payment is confirmed (instantly in sandbox, via webhook in production) – publishes PaymentCompletedEvent.
 /// </summary>
-public sealed class BillingService(DbContext db, PaymentGatewayResolver gateways, IPublisher publisher)
+public sealed class BillingService(DbContext db, PaymentGatewayResolver gateways, IPublisher publisher, IRealtimeNotifier realtime)
 {
     /// <summary>Starts a payment. Does NOT call SaveChanges when <paramref name="save"/> is false (caller owns the unit of work).</summary>
     public async Task<Result<PaymentResultDto>> StartPaymentAsync(Guid userId, PaymentPurpose purpose, decimal amount, string? provider,
-        Guid? referenceId, Guid? contractId, CancellationToken ct, bool save = true)
+        Guid? referenceId, Guid? contractId, CancellationToken ct, bool save = true, int? durationDays = null)
     {
         if (amount <= 0) return Error.Validation("invalid_amount", "To'lov summasi noto'g'ri");
         var gateway = gateways.Resolve(provider);
@@ -33,40 +35,32 @@ public sealed class BillingService(DbContext db, PaymentGatewayResolver gateways
         var tx = new Transaction
         {
             UserId = userId, Type = Transaction.TypeOf(purpose), Amount = amount, Provider = gateway.ProviderName,
-            ReferenceId = referenceId, ContractId = contractId,
+            ReferenceId = referenceId, ContractId = contractId, DurationDays = durationDays,
         };
         db.Add(tx);
 
         var checkout = await gateway.CreateCheckoutAsync(tx, ct);
         tx.CheckoutUrl = checkout.CheckoutUrl;
         if (checkout.CompletedImmediately)
-            await CompleteAsync(tx, checkout.ExternalId, ct);
+            await CompleteTransactionAsync(tx, checkout.ExternalId, ct);
 
         if (save) await db.SaveChangesAsync(ct);
         return new PaymentResultDto(tx.Id, tx.Status.ToString(), tx.Provider, tx.Amount, purpose.ToString(), tx.CheckoutUrl, gateway.IsSandbox);
     }
 
-    /// <summary>Webhook entry point. Idempotent: a repeated notification for the same transaction is a no-op.</summary>
-    public async Task<Result<PaymentResultDto>> ConfirmFromWebhookAsync(Guid transactionId, string externalId, bool success, CancellationToken ct)
+    /// <summary>
+    /// Marks a pending payment as completed and publishes PaymentCompletedEvent so the owning module applies the purchase
+    /// (fund escrow, Top order, PRO, boost). Idempotent. The caller saves the unit of work.
+    /// Used by sandbox adapters (instantly) and by the Payme / Click merchant callbacks.
+    /// </summary>
+    public async Task<bool> CompleteTransactionAsync(Transaction tx, string? externalId, CancellationToken ct)
     {
-        var tx = await db.Set<Transaction>().FirstOrDefaultAsync(t => t.Id == transactionId, ct);
-        if (tx is null) return Error.NotFound("Tranzaksiya");
-        var purpose = Transaction.PurposeOf(tx.Type);
-        if (purpose is null) return Error.Validation("not_payable", "Bu tranzaksiya to'lov emas");
-
-        if (tx.Status == TransactionStatus.Pending)
-        {
-            if (success) await CompleteAsync(tx, externalId, ct);
-            else tx.Status = TransactionStatus.Failed;
-            await db.SaveChangesAsync(ct);
-        }
-        return new PaymentResultDto(tx.Id, tx.Status.ToString(), tx.Provider, tx.Amount, purpose.Value.ToString(), tx.CheckoutUrl, false);
-    }
-
-    private async Task CompleteAsync(Transaction tx, string? externalId, CancellationToken ct)
-    {
-        if (!tx.MarkCompleted(externalId, DateTime.UtcNow)) return;
-        await publisher.Publish(new PaymentCompletedEvent(tx.Id, tx.UserId, Transaction.PurposeOf(tx.Type)!.Value, tx.ReferenceId, tx.Amount, tx.Provider), ct);
+        if (!tx.MarkCompleted(externalId, DateTime.UtcNow)) return false;
+        var purpose = Transaction.PurposeOf(tx.Type)!.Value;
+        await publisher.Publish(new PaymentCompletedEvent(tx.Id, tx.UserId, purpose, tx.ReferenceId, tx.Amount, tx.Provider, tx.DurationDays), ct);
+        await realtime.NotifyUsersAsync([tx.UserId], RealtimeEvents.PaymentCompleted,
+            new { transactionId = tx.Id, purpose = purpose.ToString(), amount = tx.Amount, provider = tx.Provider, referenceId = tx.ReferenceId }, ct);
+        return true;
     }
 
     public async Task<Result<PaymentResultDto>> SubscribeProAsync(Guid designerId, string? provider, CancellationToken ct)
@@ -75,10 +69,12 @@ public sealed class BillingService(DbContext db, PaymentGatewayResolver gateways
         return await StartPaymentAsync(designerId, PaymentPurpose.ProSubscription, Prices.ProMonthly, provider, designerId, null, ct);
     }
 
-    public async Task<Result<PaymentResultDto>> BoostDesignerAsync(Guid designerId, string? provider, CancellationToken ct)
+    public async Task<Result<PaymentResultDto>> BoostDesignerAsync(Guid designerId, string? provider, int? durationDays, CancellationToken ct)
     {
         if (!await db.Set<DesignerProfile>().AnyAsync(p => p.UserId == designerId, ct)) return Error.Forbidden("Faqat dizaynerlar uchun");
-        return await StartPaymentAsync(designerId, PaymentPurpose.DesignerBoost, Prices.DesignerBoost7Days, provider, designerId, null, ct);
+        var days = durationDays ?? Prices.BoostDurationDays;
+        if (Prices.DesignerBoost(days) is not { } price) return Error.Validation("invalid_duration", "Reklama muddati: 7 yoki 14 kun");
+        return await StartPaymentAsync(designerId, PaymentPurpose.DesignerBoost, price, provider, designerId, null, ct, durationDays: days);
     }
 
     /// <summary>Sandbox payout of the designer's available balance to a card.</summary>
@@ -101,8 +97,8 @@ public sealed class BillingService(DbContext db, PaymentGatewayResolver gateways
         (await db.Set<Transaction>().AsNoTracking().Where(t => t.UserId == userId).OrderByDescending(t => t.CreatedAt).Take(200).ToListAsync(ct))
         .Select(ToDto).ToList();
 
-    public PricingDto GetPricing() => new(Prices.ProMonthly, Prices.TopOrder7Days, Prices.DesignerBoost7Days, 10m, 5m,
-        Prices.FreeMonthlyProposals, Prices.AutoReleaseDays, gateways.Resolve("payme")?.IsSandbox ?? true);
+    public PricingDto GetPricing() => new(Prices.ProMonthly, Prices.TopOrder7Days, Prices.TopOrder14Days, Prices.DesignerBoost7Days,
+        Prices.DesignerBoost14Days, 10m, 5m, Prices.FreeMonthlyProposals, Prices.AutoReleaseDays, gateways.Resolve("payme")?.IsSandbox ?? true);
 
     public static TransactionDto ToDto(Transaction t) =>
         new(t.Id, t.Type.ToString(), t.Status.ToString(), t.Provider, t.Amount, t.ContractId, t.ReferenceId, t.CreatedAt, t.CompletedAt);

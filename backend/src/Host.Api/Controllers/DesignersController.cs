@@ -1,4 +1,5 @@
 using Fashire.Host.Api.Infrastructure;
+using Fashire.Modules.Contracts.Services;
 using Fashire.Modules.Portfolio.Services;
 using Fashire.Shared.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace Fashire.Host.Api.Controllers;
 [ApiController]
 [Route("api/designers")]
 [Tags("2. Designers & Portfolio")]
-public sealed class DesignersController(DesignerCatalogService catalog, ICurrentUser me) : ControllerBase
+public sealed class DesignersController(DesignerCatalogService catalog, ContractService contracts, ICurrentUser me) : ControllerBase
 {
     /// <summary>Catalog: promoted (boost) designers first, then PRO, then by skill score.</summary>
     [HttpGet, AllowAnonymous]
@@ -20,6 +21,10 @@ public sealed class DesignersController(DesignerCatalogService catalog, ICurrent
     /// <summary>Public practical portfolio (verified works first) and skill rating.</summary>
     [HttpGet("{id:guid}"), AllowAnonymous]
     public async Task<ActionResult> Profile(Guid id, CancellationToken ct) => (await catalog.GetProfileAsync(id, ct)).ToActionResult();
+
+    /// <summary>Client reviews (ratings) of the designer.</summary>
+    [HttpGet("{id:guid}/reviews"), AllowAnonymous]
+    public Task<List<ReviewDto>> Reviews(Guid id, CancellationToken ct) => contracts.GetDesignerReviewsAsync(id, ct);
 
     [HttpPut("me"), Authorize(Roles = Roles.Designer)]
     public async Task<ActionResult> UpdateMe(UpdateDesignerProfileRequest req, CancellationToken ct) =>
@@ -38,7 +43,7 @@ public sealed class PortfolioController(PortfolioService portfolio, ICurrentUser
         public string? Description { get; set; }
     }
 
-    /// <summary>Uploads a portfolio image; Vision AI adds tags (#eskiz, #lekala, #3d…).</summary>
+    /// <summary>Uploads a portfolio image (aiStatus=Pending); a background Vision AI job adds tags (#eskiz, #lekala, #3d…) and sends "PortfolioItemUpdated".</summary>
     [HttpPost, Authorize(Roles = Roles.Designer), Consumes("multipart/form-data")]
     [RequestSizeLimit(PortfolioService.MaxImageBytes + 1_000_000)]
     public async Task<ActionResult> Upload([FromForm] UploadPortfolioForm form, CancellationToken ct)

@@ -6,6 +6,8 @@ namespace Fashire.Modules.Contracts.Domain;
 
 public enum ContractStatus { AwaitingFunding, Funded, Submitted, Approved, Disputed, Refunded }
 public enum DisputeStatus { Open, ResolvedForDesigner, ResolvedForClient }
+/// <summary>The watermarked preview is produced by a Hangfire job after upload (TZ 4.3).</summary>
+public enum PreviewStatus { None, Processing, Ready, Failed }
 
 /// <summary>State pattern (transition table) for the escrow lifecycle.</summary>
 public static class EscrowStateMachine
@@ -35,6 +37,7 @@ public class Contract : BaseEntity
     public decimal DesignerNetAmount { get; set; }
     public ContractStatus Status { get; set; } = ContractStatus.AwaitingFunding;
 
+    public PreviewStatus PreviewStatus { get; set; } = PreviewStatus.None;
     public string? WatermarkedPreviewUrl { get; set; }
     public string? WatermarkedPreviewKey { get; set; }
     /// <summary>Object key in the private bucket. Never exposed directly – only as a presigned URL after approval.</summary>
@@ -63,18 +66,38 @@ public class Contract : BaseEntity
         return r;
     }
 
-    public Result Submit(string previewKey, string previewUrl, string originalKey, string fileName, string contentType, DateTime now)
+    /// <summary>Original stored; preview generation is pending. The 5-day auto-release clock starts when the preview is ready.</summary>
+    public Result Submit(string originalKey, string fileName, string contentType, DateTime now)
     {
         var r = TransitionTo(ContractStatus.Submitted);
         if (r.IsFailure) return r;
-        WatermarkedPreviewKey = previewKey;
-        WatermarkedPreviewUrl = previewUrl;
         OriginalDeliverableUrl = originalKey;
         DeliverableFileName = fileName;
         DeliverableContentType = contentType;
+        WatermarkedPreviewKey = null;
+        WatermarkedPreviewUrl = null;
+        PreviewStatus = PreviewStatus.Processing;
         SubmittedAt = now;
-        AutoReleaseAt = now.AddDays(Prices.AutoReleaseDays);
+        AutoReleaseAt = null;
         return r;
+    }
+
+    /// <summary>Called by the watermark job. Ignored if the designer re-uploaded meanwhile (stale original).</summary>
+    public bool SetPreviewReady(string forOriginalKey, string previewKey, string previewUrl, DateTime now)
+    {
+        if (Status != ContractStatus.Submitted || OriginalDeliverableUrl != forOriginalKey) return false;
+        WatermarkedPreviewKey = previewKey;
+        WatermarkedPreviewUrl = previewUrl;
+        PreviewStatus = PreviewStatus.Ready;
+        AutoReleaseAt = now.AddDays(Prices.AutoReleaseDays);
+        return true;
+    }
+
+    public bool SetPreviewFailed(string forOriginalKey)
+    {
+        if (OriginalDeliverableUrl != forOriginalKey) return false;
+        PreviewStatus = PreviewStatus.Failed;
+        return true;
     }
 
     public Result Approve(decimal commissionPercent, decimal commission, decimal net, DateTime now)
@@ -90,6 +113,16 @@ public class Contract : BaseEntity
     }
 
     public bool IsParticipant(Guid userId) => userId == ClientId || userId == DesignerId;
+}
+
+/// <summary>Client's rating of the designer after an approved contract (one per contract).</summary>
+public class Review : BaseEntity
+{
+    public Guid ContractId { get; set; }
+    public Guid DesignerId { get; set; }
+    public Guid ClientId { get; set; }
+    public int Rating { get; set; }
+    public string Comment { get; set; } = "";
 }
 
 public class Dispute : BaseEntity

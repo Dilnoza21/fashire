@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Fashire.Modules.Portfolio.Domain;
 
+public enum AiTaggingStatus { Pending, Done, Failed }
+
 public class PortfolioItem : BaseEntity
 {
     public Guid DesignerId { get; set; }
@@ -13,6 +15,8 @@ public class PortfolioItem : BaseEntity
     public string? ImageKey { get; set; }
     public List<string> AiTags { get; set; } = [];
     public string? AiSource { get; set; }
+    /// <summary>Vision AI runs as a Hangfire background job after upload (TZ 4.3).</summary>
+    public AiTaggingStatus AiStatus { get; set; } = AiTaggingStatus.Done;
     /// <summary>True when the work was completed and paid through platform escrow ("Tasdiqlangan amaliy ish").</summary>
     public bool IsVerifiedWork { get; set; }
     public Guid? SourceContractId { get; set; }
@@ -29,6 +33,7 @@ internal sealed class PortfolioItemConfiguration : IEntityTypeConfiguration<Port
         b.Property(x => x.ImageKey).HasMaxLength(500);
         b.Property(x => x.AiSource).HasMaxLength(100);
         b.Property(x => x.AiTags).HasColumnType("jsonb");
+        b.Property(x => x.AiStatus).HasConversion<string>().HasMaxLength(20);
         b.HasIndex(x => x.DesignerId);
         b.HasIndex(x => x.SourceContractId).IsUnique().HasFilter("\"SourceContractId\" IS NOT NULL");
     }

@@ -22,6 +22,7 @@ public static class IdentityModule
             new SmsSenderInfo(sms.IsSandbox, sp.GetRequiredService<IOptions<SmsOptions>>().Value.SandboxCode));
         services.AddScoped<OtpService>();
         services.AddSingleton<JwtTokenService>();
+        services.AddScoped<RefreshTokenStore>();
         services.AddScoped<AuthService>();
         return services;
     }

@@ -24,6 +24,15 @@ public class DesignerProfile
     /// <summary>Skill score: grows with every verified (platform-completed) work.</summary>
     public int SkillScore { get; set; }
     public decimal AvailableBalance { get; set; }
+    /// <summary>Average client rating (1–5) over RatingCount reviews.</summary>
+    public decimal Rating { get; set; }
+    public int RatingCount { get; set; }
+
+    public void AddRating(int stars)
+    {
+        Rating = Math.Round((Rating * RatingCount + stars) / (RatingCount + 1), 2);
+        RatingCount++;
+    }
 
     public bool IsProActive(DateTime now) => IsPro && (ProExpiresAt is null || ProExpiresAt > now);
     public bool IsPromotedActive(DateTime now) => IsPromoted && (PromotedUntil is null || PromotedUntil > now);
@@ -35,11 +44,11 @@ public class DesignerProfile
         ProExpiresAt = from.AddDays(Prices.ProDurationDays);
     }
 
-    public void Promote(DateTime now)
+    public void Promote(DateTime now, int days = Prices.BoostDurationDays)
     {
         var from = IsPromotedActive(now) && PromotedUntil > now ? PromotedUntil!.Value : now;
         IsPromoted = true;
-        PromotedUntil = from.AddDays(Prices.BoostDurationDays);
+        PromotedUntil = from.AddDays(days);
     }
 
     public static string PeriodOf(DateTime now) => now.ToString("yyyy-MM");

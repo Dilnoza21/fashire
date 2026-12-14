@@ -17,7 +17,7 @@ public sealed class OrdersController(OrderService orders, ProposalService propos
     [HttpPost("generate-tz"), Authorize(Roles = Roles.Client)]
     public async Task<ActionResult> GenerateTz(GenerateTzRequest req, CancellationToken ct) => (await orders.GenerateTzAsync(req, ct)).ToActionResult();
 
-    /// <summary>Creates an order. makeUrgentTop=true charges 29 000 so'm (Payme/Click sandbox) and pins it for 7 days.</summary>
+    /// <summary>Creates an order. makeUrgentTop=true pins it as SHOSHILINCH: 29 000 so'm / 7 days or 58 000 / 14 days (topDurationDays).</summary>
     [HttpPost, Authorize(Roles = Roles.Client)]
     public async Task<ActionResult> Create(CreateOrderRequest req, CancellationToken ct) =>
         (await orders.CreateAsync(me.Id, req, ct)).ToActionResult(StatusCodes.Status201Created);
@@ -37,7 +37,7 @@ public sealed class OrdersController(OrderService orders, ProposalService propos
 
     [HttpPost("{id:guid}/boost-top"), Authorize(Roles = Roles.Client)]
     public async Task<ActionResult> BoostTop(Guid id, BoostOrderRequest req, CancellationToken ct) =>
-        (await orders.BoostTopAsync(me.Id, id, req.Provider, ct)).ToActionResult();
+        (await orders.BoostTopAsync(me.Id, id, req.Provider, req.DurationDays, ct)).ToActionResult();
 
     [HttpPost("{id:guid}/cancel"), Authorize(Roles = Roles.Client)]
     public async Task<ActionResult> Cancel(Guid id, CancellationToken ct) => (await orders.CancelAsync(me.Id, id, ct)).ToActionResult();

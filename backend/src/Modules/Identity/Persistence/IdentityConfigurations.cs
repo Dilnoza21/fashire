@@ -28,6 +28,7 @@ internal sealed class DesignerProfileConfiguration : IEntityTypeConfiguration<De
         b.Property(x => x.Bio).HasMaxLength(2000);
         b.Property(x => x.ProposalsPeriod).HasMaxLength(7);
         b.Property(x => x.AvailableBalance).HasPrecision(18, 2);
+        b.Property(x => x.Rating).HasPrecision(3, 2);
         b.HasIndex(x => new { x.IsPromoted, x.IsPro });
     }
 }

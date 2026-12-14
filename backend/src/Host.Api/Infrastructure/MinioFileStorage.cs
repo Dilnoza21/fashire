@@ -14,10 +14,24 @@ public sealed class MinioOptions
     public bool UseSsl { get; set; }
     /// <summary>Base URL browsers/apps use to reach MinIO (e.g. http://10.0.2.2:9000 for the Android emulator).</summary>
     public string PublicBaseUrl { get; set; } = "http://localhost:9000";
+    public string Region { get; set; } = "us-east-1";
 }
 
 public sealed class MinioFileStorage(IMinioClient minio, IOptions<MinioOptions> options) : IFileStorage
 {
+    /// <summary>
+    /// Presigned URLs are signed for a host name, so they are created with a client bound to PublicBaseUrl
+    /// (e.g. localhost:9000) even when the API talks to MinIO through the Docker network (minio:9000). Signing is offline.
+    /// </summary>
+    private readonly IMinioClient _presigner = CreatePresigner(options.Value);
+
+    private static IMinioClient CreatePresigner(MinioOptions o)
+    {
+        var uri = new Uri(o.PublicBaseUrl);
+        return new MinioClient().WithEndpoint(uri.Authority).WithCredentials(o.AccessKey, o.SecretKey)
+            .WithSSL(uri.Scheme == "https").WithRegion(o.Region).Build();
+    }
+
     public async Task<string> UploadAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default)
     {
         Stream data = content;
@@ -37,7 +51,7 @@ public sealed class MinioFileStorage(IMinioClient minio, IOptions<MinioOptions> 
     public string GetPublicUrl(string bucket, string key) => $"{options.Value.PublicBaseUrl.TrimEnd('/')}/{bucket}/{key}";
 
     public Task<string> GetPresignedUrlAsync(string bucket, string key, TimeSpan expiry, CancellationToken ct = default) =>
-        minio.PresignedGetObjectAsync(new PresignedGetObjectArgs().WithBucket(bucket).WithObject(key).WithExpiry((int)expiry.TotalSeconds));
+        _presigner.PresignedGetObjectAsync(new PresignedGetObjectArgs().WithBucket(bucket).WithObject(key).WithExpiry((int)expiry.TotalSeconds));
 
     public async Task<Stream> DownloadAsync(string bucket, string key, CancellationToken ct = default)
     {

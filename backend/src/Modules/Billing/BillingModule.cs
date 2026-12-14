@@ -1,5 +1,6 @@
 using Fashire.Modules.Billing.Commission;
 using Fashire.Modules.Billing.Gateways;
+using Fashire.Modules.Billing.Merchant;
 using Fashire.Modules.Billing.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,8 @@ public static class BillingModule
         services.AddSingleton<CommissionCalculator>();
 
         services.AddScoped<BillingService>();
+        services.AddScoped<PaymeMerchantService>();
+        services.AddScoped<ClickMerchantService>();
         return services;
     }
 }
