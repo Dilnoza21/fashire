@@ -1,3 +1,4 @@
+using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
 using Fashire.Shared.Events;
@@ -17,7 +18,7 @@ public sealed class AddVerifiedWorkHandler(DbContext db) : INotificationHandler<
                            || await db.Set<PortfolioItem>().AnyAsync(p => p.SourceContractId == e.ContractId, ct);
         if (alreadyAdded) return;
 
-        db.Add(new PortfolioItem
+        var item = new PortfolioItem
         {
             DesignerId = e.DesignerId,
             Title = e.OrderTitle,
@@ -27,7 +28,10 @@ public sealed class AddVerifiedWorkHandler(DbContext db) : INotificationHandler<
             IsVerifiedWork = true,
             SourceContractId = e.ContractId,
             AiSource = "contract",
-        });
+        };
+        // The order title + tags describe the verified work; it counts 2× in the designer's style summary.
+        item.SetStyle(KeywordAiAssistant.InferStyle(e.OrderTitle, e.Tags));
+        db.Add(item);
 
         var profile = await db.Set<DesignerProfile>().FirstAsync(p => p.UserId == e.DesignerId, ct);
         profile.CompletedOrdersCount++;

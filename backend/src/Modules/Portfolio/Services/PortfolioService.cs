@@ -1,3 +1,4 @@
+using Fashire.Modules.AiAssistant;
 using Fashire.Modules.Identity.Domain;
 using Fashire.Modules.Portfolio.Domain;
 using Fashire.Shared.Jobs;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fashire.Modules.Portfolio.Services;
 
 public sealed record PortfolioItemDto(Guid Id, Guid DesignerId, string Title, string Description, string ImageUrl,
-    IReadOnlyList<string> AiTags, string AiStatus, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt);
+    IReadOnlyList<string> AiTags, string AiStatus, bool IsVerifiedWork, Guid? SourceContractId, DateTime CreatedAt, StyleProfile? Style);
 
 public sealed record UploadFile(Stream Content, string FileName, string ContentType, long Length);
 
@@ -62,5 +63,6 @@ public sealed class PortfolioService(DbContext db, IFileStorage storage, IJobSch
     }
 
     public static PortfolioItemDto ToDto(PortfolioItem p) =>
-        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.AiStatus.ToString(), p.IsVerifiedWork, p.SourceContractId, p.CreatedAt);
+        new(p.Id, p.DesignerId, p.Title, p.Description, p.ImageUrl, p.AiTags, p.AiStatus.ToString(), p.IsVerifiedWork, p.SourceContractId, p.CreatedAt,
+            p.GetStyle());
 }

@@ -26,6 +26,7 @@ public sealed class PortfolioAiTaggingJob(DbContext db, IFileStorage storage, IA
             var tags = await ai.TagImageAsync(ms.ToArray(), contentType, item.Title, item.Description);
             item.AiTags = tags.Tags.ToList();
             item.AiSource = tags.Source;
+            item.SetStyle(tags.Style ?? KeywordAiAssistant.InferStyle($"{item.Title} {item.Description}", item.AiTags));
             if (string.IsNullOrWhiteSpace(item.Description)) item.Description = tags.Description;
             item.AiStatus = AiTaggingStatus.Done;
         }

@@ -37,7 +37,14 @@ public sealed record TechPackDraft(
     string PriceReasoning,
     IReadOnlyList<string> MissingInfo);
 
-public sealed record ImageTagResult(IReadOnlyList<string> Tags, string Description, string Source);
+public sealed record ImageTagResult(IReadOnlyList<string> Tags, string Description, string Source, StyleProfile? Style = null);
+
+/// <summary>
+/// Style profile of one portfolio work (Vision AI). WorkType: eskiz | lekala | 3d | tech-pack | tayyor-mahsulot.
+/// StyleKeywords: 3–6 (e.g. "minimalizm", "milliy naqsh"); Techniques: e.g. "drapirovka", "kashtachilik".
+/// </summary>
+public sealed record StyleProfile(string WorkType, string? GarmentType, string? Silhouette, IReadOnlyList<string> StyleKeywords,
+    IReadOnlyList<string> Techniques);
 
 /// <summary>Adapter for AI providers. Implementations must never throw for "AI unavailable": fall back instead.</summary>
 public interface IAiAssistant

@@ -572,6 +572,9 @@ namespace Fashire.Host.Api.Persistence.Migrations
                     b.Property<Guid?>("SourceContractId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StyleProfileJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)

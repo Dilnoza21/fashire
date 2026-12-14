@@ -105,6 +105,39 @@ public static class FashionVocabulary
         ("texnologik-karta", ["texnologik karta", "texnologik kartа", "технологическ", "tex karta", "texkarta"]),
     ];
 
+    public static readonly string[] PortfolioWorkTypes = ["eskiz", "lekala", "3d", "tech-pack", "tayyor-mahsulot"];
+
+    public static readonly (string Name, string[] Keys)[] StyleKeywords =
+    [
+        ("minimalizm", ["minimal", "минимал", "sodda", "lakonik"]),
+        ("milliy naqsh", ["milliy", "atlas", "adras", "ikat", "suzani", "национал", "chopon"]),
+        ("streetwear", ["streetwear", "street", "уличн", "oversize", "xudi", "hoodie"]),
+        ("klassik", ["klassik", "классич", "classic", "kostyum", "biznes"]),
+        ("romantik", ["romantik", "романт", "kelinlik", "to'r", "fatin", "volan"]),
+        ("sport-shik", ["sport", "спорт", "athleisure", "trening"]),
+        ("ofis uslubi", ["ofis", "офис", "korporativ", "forma", "uniform"]),
+        ("avangard", ["avangard", "авангард", "eksperimental", "dekonstruk"]),
+        ("bolalarbop", ["bola", "детск", "kids", "maktab"]),
+        ("kundalik (casual)", ["casual", "kundalik", "повседнев"]),
+        ("tashqi kiyim estetikasi", ["palto", "kurtka", "trench", "parka", "пальто"]),
+    ];
+
+    public static readonly (string Name, string[] Keys)[] Techniques =
+    [
+        ("drapirovka", ["drapirovka", "драпиров", "drape"]),
+        ("kashtachilik", ["kashta", "вышив", "embroider", "zardo'z"]),
+        ("atlas bilan ishlash", ["atlas", "адрас", "adras", "ikat"]),
+        ("plisse va burmalar", ["plisse", "плиссе", "burma", "складк"]),
+        ("stejka (kvilting)", ["stejka", "стежк", "quilt", "kvilting", "puxovik"]),
+        ("gradatsiya", ["gradatsiya", "градац", "grading"]),
+        ("lekala konstruksiyasi", ["lekala", "лекал", "konstruk", "andoza"]),
+        ("3D simulyatsiya (CLO3D)", ["clo3d", "clo 3d", "3d", "marvelous", "render"]),
+        ("qo'lda chizish (illustratsiya)", ["eskiz", "эскиз", "illustr", "akvarel", "marker"]),
+        ("print va naqsh dizayni", ["print", "принт", "naqsh", "sublimats"]),
+        ("trikotaj bilan ishlash", ["trikotaj", "трикотаж", "knit", "futer"]),
+        ("tech pack hujjatlash", ["tech pack", "techpack", "texnologik karta", "технологическ"]),
+    ];
+
     /// <summary>Indicative Uzbekistan market prices per work type (so'm), used for the fallback estimate and as guidance for Claude.</summary>
     public static readonly IReadOnlyDictionary<string, decimal> BasePriceUzs = new Dictionary<string, decimal>
     {

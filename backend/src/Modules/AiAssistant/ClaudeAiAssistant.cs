@@ -33,9 +33,14 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         "priceReasoning da 1-2 gapda tushuntiring. Teglarni faqat ushbu ro'yxatdan tanlang: ";
 
 
-    private const string TagSystem =
+    private static readonly string TagSystem =
         "Siz moda dizayni portfoliosidagi rasmlarni tahlil qilasiz (eskiz, lekala, 3D render, tech pack, tayyor mahsulot). " +
-        "Rasmda ko'rinadigan narsaga asoslanib 2-6 ta teg tanlang va o'zbek tilida (lotin) 1-2 gaplik tavsif yozing. Teglar faqat ushbu ro'yxatdan: ";
+        "Rasmda ko'rinadigan narsaga asoslanib 2-6 ta teg tanlang va o'zbek tilida (lotin) 1-2 gaplik tavsif yozing. " +
+        "Shuningdek style (uslub profili) ni to'ldiring: workType (ish turi), garmentType (masalan \"ayollar paltosi\"), silhouette, " +
+        "3-6 ta styleKeywords (masalan: " + string.Join(", ", FashionVocabulary.StyleKeywords.Select(k => k.Name)) + ") va " +
+        "techniques (masalan: " + string.Join(", ", FashionVocabulary.Techniques.Select(k => k.Name)) + "). " +
+        "Faqat rasmda ko'rinadigan yoki dizayner izohida yozilgan narsani yozing; aniqlab bo'lmasa null yoki bo'sh ro'yxat qaytaring. " +
+        "Teglar faqat ushbu ro'yxatdan: ";
 
     public async Task<StructuredTz> GenerateTzAsync(string rawText, byte[]? image = null, string? contentType = null, CancellationToken ct = default)
     {
@@ -99,7 +104,12 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
             var json = ReadJson(response);
             if (json is null) return await fallback.TagImageAsync(image, contentType, title, description, ct);
             var dto = JsonSerializer.Deserialize<TagDto>(json, Json)!;
-            return new ImageTagResult(Normalize(dto.Tags), dto.Description, $"claude:{_o.Model}");
+            var style = dto.Style is null ? null : new StyleProfile(
+                FashionVocabulary.PortfolioWorkTypes.Contains(dto.Style.WorkType) ? dto.Style.WorkType : "eskiz",
+                dto.Style.GarmentType, dto.Style.Silhouette,
+                dto.Style.StyleKeywords.Select(k => k.Trim().ToLowerInvariant()).Where(k => k.Length > 0).Distinct().Take(6).ToList(),
+                dto.Style.Techniques.Select(k => k.Trim().ToLowerInvariant()).Where(k => k.Length > 0).Distinct().Take(6).ToList());
+            return new ImageTagResult(Normalize(dto.Tags), dto.Description, $"claude:{_o.Model}", style);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -220,11 +230,27 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         ["techPack"] = TechPackSchema,
     }, ["title", "category", "summary", "deliverables", "requiredFiles", "skills", "suggestedBudgetUzs", "suggestedDeadlineDays", "tags", "openQuestions", "techPack"]);
 
+    private static readonly object StyleSchema = new Dictionary<string, object>
+    {
+        ["type"] = "object",
+        ["additionalProperties"] = false,
+        ["required"] = new[] { "workType", "garmentType", "silhouette", "styleKeywords", "techniques" },
+        ["properties"] = new Dictionary<string, object>
+        {
+            ["workType"] = new { type = "string", @enum = FashionVocabulary.PortfolioWorkTypes },
+            ["garmentType"] = NullableStr,
+            ["silhouette"] = NullableStr,
+            ["styleKeywords"] = StrArr,
+            ["techniques"] = StrArr,
+        },
+    };
+
     private static readonly Dictionary<string, JsonElement> TagSchema = Schema(new Dictionary<string, object>
     {
         ["tags"] = StrArr,
         ["description"] = new { type = "string" },
-    }, ["tags", "description"]);
+        ["style"] = StyleSchema,
+    }, ["tags", "description", "style"]);
 
     private sealed record TzDto(string Title, string Category, string Summary, List<string> Deliverables, List<string> RequiredFiles,
         List<string> Skills, decimal? SuggestedBudgetUzs, int? SuggestedDeadlineDays, List<string> Tags, List<string> OpenQuestions,
@@ -236,5 +262,7 @@ public sealed class ClaudeAiAssistant(IOptions<AiOptions> options, KeywordAiAssi
         int? Quantity, List<string> ConstructionDetails, List<string> RequiredWork, string Complexity, string ComplexityReason,
         decimal? EstimatedPriceUzsMin, decimal? EstimatedPriceUzsMax, string PriceReasoning, List<string> MissingInfo);
 
-    private sealed record TagDto(List<string> Tags, string Description);
+    private sealed record TagDto(List<string> Tags, string Description, StyleDto? Style);
+
+    private sealed record StyleDto(string WorkType, string? GarmentType, string? Silhouette, List<string> StyleKeywords, List<string> Techniques);
 }

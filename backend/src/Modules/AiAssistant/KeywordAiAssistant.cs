@@ -136,7 +136,23 @@ public sealed partial class KeywordAiAssistant : IAiAssistant
         var tags = Match($"{title} {description}".ToLowerInvariant());
         if (tags.Count == 0) tags.Add("#eskiz");
         var desc = string.IsNullOrWhiteSpace(description) ? $"{title ?? "Portfolio ishi"} ({string.Join(", ", tags)})" : description!;
-        return Task.FromResult(new ImageTagResult(tags, desc, "keyword-fallback"));
+        return Task.FromResult(new ImageTagResult(tags, desc, "keyword-fallback", InferStyle($"{title} {description}", tags)));
+    }
+
+    /// <summary>Style profile from text + tags (no vision). Used by the fallback, the seeder and verified works.</summary>
+    public static StyleProfile InferStyle(string text, IEnumerable<string> tags)
+    {
+        var tagList = tags.ToList();
+        var lower = $"{text} {string.Join(' ', tagList)}".ToLowerInvariant();
+        var workType = tagList.Contains("#lekala") || tagList.Contains("#konstruktor") ? "lekala"
+            : tagList.Contains("#3d") ? "3d"
+            : tagList.Contains("#techpack") ? "tech-pack"
+            : tagList.Contains("#tayyor-mahsulot") || tagList.Contains("#tikuv") ? "tayyor-mahsulot"
+            : "eskiz";
+        var tp = BuildTechPackLower(lower);
+        var keywords = FashionVocabulary.StyleKeywords.Where(k => FashionVocabulary.HasAny(lower, k.Keys)).Select(k => k.Name).Take(6).ToList();
+        var techniques = FashionVocabulary.Techniques.Where(k => FashionVocabulary.HasAny(lower, k.Keys)).Select(k => k.Name).Take(6).ToList();
+        return new StyleProfile(workType, tp.GarmentType, tp.Silhouette, keywords, techniques);
     }
 
     internal static string Som(decimal v) => v.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
