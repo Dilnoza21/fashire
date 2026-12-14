@@ -86,18 +86,17 @@ function Thread() {
 
   return (
     <Container className="py-14">
-      <div className="grid h-[calc(100vh-200px)] min-h-[640px] grid-cols-12 border border-ink">
-        <aside className="col-span-4 flex flex-col justify-between border-r border-ink bg-paper-deep px-10 py-10">
+      <div className="grid h-[calc(100vh-200px)] min-h-[640px] grid-cols-12 overflow-hidden rounded-[28px] border rule bg-white/60">
+        <aside className="col-span-4 flex flex-col justify-between border-r rule bg-paper-deep px-10 py-10">
           <div>
-            <Eyebrow>Suhbat</Eyebrow>
-            <h1 className="display mt-4 text-[48px] leading-none">{info.peerName}</h1>
+            <h1 className="display text-[48px] leading-none">{info.peerName}</h1>
             <p className="mt-4 text-[15px] text-ink-soft">{info.orderTitle}</p>
-            <div className="mt-6 flex items-center gap-2.5 text-[12px] uppercase tracking-[0.18em] text-muted">
+            <div className="mt-6 flex items-center gap-2.5 text-[14px] font-medium text-muted">
               <span className={`h-1.5 w-1.5 rounded-full ${live ? "bg-ok" : "bg-line-strong"}`} />{live ? "Real vaqtda ulangan" : "Ulanmoqda"}
             </div>
             {info.contract && <Link href={`/contracts/${info.contract.id}`} className="eyebrow link-underline mt-10 inline-block !text-ink">Bitimga qaytish →</Link>}
           </div>
-          <div className="border-t border-ink pt-7">
+          <div className="border-t rule pt-7">
             <Eyebrow className="!text-ink">Anti-Leak himoyasi</Eyebrow>
             <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">
               Telefon raqam, Telegram/Instagram, havola va karta raqamlari avtomatik bloklanadi. Barcha kelishuvlar platforma ichida — shunda to&apos;lov escrow bilan kafolatlanadi.
@@ -121,7 +120,7 @@ function Thread() {
                   <div className={`flex animate-rise ${mine ? "justify-end" : "justify-start"}`}>
                     <div className="max-w-[62%]">
                       <div className={`px-6 py-4 text-[15px] leading-relaxed ${m.isBlocked ? "border border-dashed border-accent/60 text-muted line-through decoration-accent/50"
-                        : mine ? "bg-ink text-paper" : "border rule bg-[#fffdfa]"}`}>{m.content}</div>
+                        : mine ? "bg-ink text-paper" : "border rule bg-white/80"}`}>{m.content}</div>
                       <div className={`mt-1.5 text-[11px] text-muted ${mine ? "text-right" : ""}`}>
                         {m.isBlocked ? <span className="text-accent">Yuborilmadi · {blockReason(m.blockReason)} bloklandi</span> : time(m.sentAt)}
                       </div>
@@ -143,11 +142,11 @@ function Thread() {
             </div>
           )}
 
-          <form onSubmit={send} className="flex items-center gap-6 border-t border-ink px-12 py-6">
+          <form onSubmit={send} className="flex items-center gap-6 border-t rule px-12 py-6">
             <input value={text} onChange={e => setText(e.target.value)} disabled={!!muted} placeholder={muted ? "Chat 24 soatga yopilgan" : "Xabar yozing…"}
               className="flex-1 bg-transparent py-3 text-[17px] outline-none placeholder:text-muted disabled:cursor-not-allowed" />
             <button disabled={sending || !text.trim() || !!muted}
-              className="h-12 bg-ink px-8 text-[12px] uppercase tracking-[0.2em] text-paper transition-colors hover:bg-accent disabled:opacity-40">Yuborish</button>
+              className="h-12 rounded-full bg-ink px-8 text-[15px] font-medium text-paper active:scale-[0.97] transition-colors hover:bg-accent disabled:opacity-40">Yuborish</button>
           </form>
         </section>
       </div>

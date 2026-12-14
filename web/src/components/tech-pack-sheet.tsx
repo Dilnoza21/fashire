@@ -1,123 +1,99 @@
 import type { StructuredTz } from "@/lib/types";
 import { capitalize, som, workLabel } from "@/lib/format";
-import { Eyebrow, Tag } from "./ui";
 
 const LEVELS = ["Oddiy", "O'rta", "Murakkab"] as const;
 
-/** A readable document title: the AI title when it is short, otherwise "Garment: required work". */
+/** A readable title: the AI title when it is short, otherwise "Garment: required work". */
 export function techPackTitle(tz: StructuredTz): string {
   const tp = tz.techPack;
   if (tz.title.length <= 60 || !tp?.garmentType) return tz.title;
   const work = tp.requiredWork.map(w => workLabel(w).toLowerCase());
-  return `${capitalize(tp.garmentType)}${work.length ? `: ${work.join(", ")}` : ""}`;
+  return `${capitalize(tp.garmentType)}: ${work.join(", ")}`;
 }
 
-/** A fashion tech pack rendered as a printed spec sheet: header strip, field table, complexity scale, price, open questions. */
-export function TechPackSheet({ tz, reference, sketchUrl }: { tz: StructuredTz; reference?: string; sketchUrl?: string | null }) {
+/**
+ * The AI design brief: a satin-edged panel of garment attributes, the work needed, complexity, a price range
+ * and the open questions the AI refused to guess.
+ */
+export function TechPackSheet({ tz, sketchUrl }: { tz: StructuredTz; reference?: string; sketchUrl?: string | null }) {
   const tp = tz.techPack;
   const ai = tz.source.toLowerCase().includes("claude");
-  const rows: [string, React.ReactNode][] = tp ? [
-    ["Kiyim turi", capitalize(tp.garmentType)],
-    ["Maqsadli guruh", capitalize(tp.targetGroup)],
-    ["Siluet", capitalize(tp.silhouette)],
-    ["O'lchamlar qatori", tp.sizeRange ?? "—"],
-    ["Partiya", tp.quantity ? `${tp.quantity} dona` : "—"],
-    ["Matolar", tp.fabrics.length ? tp.fabrics.map(f => `${capitalize(f.name)}${f.composition ? ` (${f.composition})` : ""} — ${f.purpose}`).join("; ") : "—"],
-    ["Konstruktiv detallar", tp.constructionDetails.length ? tp.constructionDetails.map(capitalize).join(", ") : "—"],
+  const attrs: [string, string | null][] = tp ? [
+    ["Kiyim", capitalize(tp.garmentType)],
+    ["Kim uchun", tp.targetGroup ? capitalize(tp.targetGroup) : null],
+    ["Siluet", tp.silhouette ? capitalize(tp.silhouette) : null],
+    ["O'lchamlar", tp.sizeRange],
+    ["Partiya", tp.quantity ? `${tp.quantity} dona` : null],
+    ["Mato", tp.fabrics.length ? tp.fabrics.map(f => capitalize(f.name)).join(", ") : null],
   ] : [];
+  const level = tp ? LEVELS.indexOf(tp.complexity) : -1;
 
   return (
-    <article className="animate-rise border border-ink bg-[#fffdfa] shadow-[0_1px_0_#111]">
-      <header className="grid grid-cols-[1fr_auto_auto] items-stretch border-b border-ink text-[11px] uppercase tracking-[0.2em]">
-        <div className="px-8 py-4 font-medium">Tech pack · qoralama</div>
-        <div className="border-l border-ink px-8 py-4">{reference ?? "FSH—DRAFT"}</div>
-        <div className="flex items-center gap-2 border-l border-ink bg-accent px-8 py-4 text-paper">
-          <span className="h-1.5 w-1.5 rounded-full bg-paper" />{ai ? "Claude AI" : "AI · kalit so'z rejimi"}
-        </div>
-      </header>
-
-      <div className="grid grid-cols-[1fr_auto] gap-10 border-b rule px-10 py-10">
+    <article className="relative animate-rise overflow-hidden rounded-[32px] border border-white bg-white/70 shadow-[0_30px_70px_-40px_rgba(14,14,17,0.45)]">
+      <div aria-hidden className="satin absolute -right-40 -top-28 h-64 w-[46%] opacity-45" />
+      <div className="relative grid grid-cols-[1fr_auto] gap-8 px-10 pb-8 pt-9">
         <div>
-          <Eyebrow>{tz.category}</Eyebrow>
-          <h2 className="display mt-3 text-[48px]">{techPackTitle(tz)}</h2>
-          <blockquote className="mt-6 max-w-2xl border-l border-line-strong pl-5 text-[15px] italic leading-relaxed text-ink-soft">
-            &ldquo;{tz.summary}&rdquo;
-          </blockquote>
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent-wash px-3 py-1 text-[13px] font-medium text-accent-deep">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />{ai ? "Claude AI dizayn brifi" : "AI dizayn brifi · kalit so'z rejimi"}
+          </span>
+          <h2 className="display mt-5 max-w-[20ch] text-[40px] [text-wrap:balance]">{techPackTitle(tz)}</h2>
+          <p className="mt-4 max-w-[62ch] text-[15px] leading-relaxed text-muted">&ldquo;{tz.summary}&rdquo;</p>
         </div>
-        {sketchUrl && (
-          <figure className="w-40">
-            <img src={sketchUrl} alt="Referens eskiz" className="aspect-[3/4] w-full border rule object-cover" />
-            <figcaption className="eyebrow mt-2 !text-[10px]">Referens</figcaption>
-          </figure>
-        )}
+        {sketchUrl && <img src={sketchUrl} alt="Referens eskiz" className="h-44 w-36 rounded-2xl object-cover ring-1 ring-black/5" />}
       </div>
 
       {tp && (
-        <>
-          <dl className="stagger">
-            {rows.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[240px_1fr] border-b rule">
-                <dt className="eyebrow border-r rule px-10 py-4">{k}</dt>
-                <dd className={`px-8 py-4 text-[15px] ${v === "—" ? "text-[13px] italic text-muted" : ""}`}>{v === "—" ? "ko'rsatilmagan — pastga qarang" : v}</dd>
+        <div className="relative space-y-3 px-4 pb-4">
+          <dl className="stagger grid grid-cols-3 gap-3">
+            {attrs.map(([k, v]) => (
+              <div key={k} className={`rounded-[20px] px-5 py-4 ${v ? "bg-paper" : "border border-dashed border-line-strong"}`}>
+                <dt className="text-[13px] text-muted">{k}</dt>
+                <dd className={`mt-1 text-[18px] font-semibold ${v ? "" : "font-normal text-muted"}`}>{v ?? "aniqlashtiriladi"}</dd>
               </div>
             ))}
-            <div className="grid grid-cols-[240px_1fr] border-b rule">
-              <dt className="eyebrow border-r rule px-10 py-4">Kerakli ishlar</dt>
-              <dd className="flex flex-wrap gap-2 px-8 py-3.5">{tp.requiredWork.map(w => <Tag key={w} strong>{workLabel(w)}</Tag>)}</dd>
-            </div>
           </dl>
 
-          <div className="grid grid-cols-2 border-b rule">
-            <section className="border-r rule px-10 py-9">
-              <Eyebrow>Murakkablik</Eyebrow>
-              <div className="mt-5 flex items-end gap-1.5">
-                {LEVELS.map((l, i) => {
-                  const on = LEVELS.indexOf(tp.complexity) >= i;
-                  return (
-                    <div key={l} className="flex-1">
-                      <div className={`h-1 transition-colors duration-700 ${on ? "bg-accent" : "bg-line"}`} style={{ transitionDelay: `${300 + i * 150}ms` }} />
-                      <div className={`mt-2 text-[11px] uppercase tracking-[0.16em] ${tp.complexity === l ? "text-accent" : "text-muted"}`}>{l}</div>
-                    </div>
-                  );
-                })}
+          <div className="grid grid-cols-[1.1fr_1fr] gap-3">
+            <div className="rounded-[20px] bg-paper px-6 py-5">
+              <div className="text-[13px] text-muted">Kerakli ishlar</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {tp.requiredWork.map(w => <span key={w} className="rounded-full bg-ink px-3.5 py-1.5 text-[14px] text-paper">{workLabel(w)}</span>)}
               </div>
-              <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">{tp.complexityReason}</p>
-            </section>
-            <section className="px-10 py-9">
-              <Eyebrow>Bozor narxi taxmini</Eyebrow>
-              <div className="display mt-4 text-[38px] leading-[1.1] text-accent">
-                {tp.estimatedPriceUzsMin != null ? (
-                  <><span className="whitespace-nowrap">{som(tp.estimatedPriceUzsMin).replace(" so'm", "")} —</span>{" "}
-                    <span className="whitespace-nowrap">{som(tp.estimatedPriceUzsMax)}</span></>
-                ) : "Aniqlanmagan"}
+              {tp.constructionDetails.length > 0 && <p className="mt-4 text-[14px] text-ink-soft">Detallar: {tp.constructionDetails.join(", ")}</p>}
+              <div className="mt-6 text-[13px] text-muted">Murakkablik</div>
+              <div className="mt-2 inline-flex rounded-full bg-white p-1 ring-1 ring-black/5" role="img" aria-label={`Murakkablik: ${tp.complexity}`}>
+                {LEVELS.map((l, i) => (
+                  <span key={l} className={`rounded-full px-4 py-1.5 text-[14px] transition-colors duration-300 ${i === level ? "bg-ink text-paper" : i < level ? "text-ink" : "text-muted"}`}>{l}</span>
+                ))}
               </div>
-              <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">{tp.priceReasoning}</p>
-            </section>
+              <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">{tp.complexityReason}</p>
+            </div>
+            <div className="flex flex-col justify-between rounded-[20px] bg-ink px-6 py-5 text-paper">
+              <div className="text-[13px] text-paper/60">Bozor narxi taxmini</div>
+              <div className="display mt-3 text-[34px] leading-[1.08]">
+                {tp.estimatedPriceUzsMin != null ? <><span className="whitespace-nowrap">{som(tp.estimatedPriceUzsMin).replace(" so'm", "")} –</span><br /><span className="whitespace-nowrap">{som(tp.estimatedPriceUzsMax)}</span></> : "Aniqlanmagan"}
+              </div>
+              <p className="mt-4 text-[13px] leading-relaxed text-paper/65">{tp.priceReasoning}</p>
+            </div>
           </div>
 
           {tp.missingInfo.length > 0 && (
-            <section className="m-10 border-l-2 border-accent bg-accent-wash px-8 py-7">
-              <Eyebrow className="!text-accent">Aniqlashtirish kerak · AI o&apos;ylab topmadi</Eyebrow>
-              <ol className="mt-4 space-y-2.5">
-                {tp.missingInfo.map((m, i) => (
-                  <li key={m} className="flex gap-4 text-[15px]">
-                    <span className="display w-5 text-accent">{i + 1}</span><span>{m}</span>
+            <div className="rounded-[20px] border border-accent/20 bg-accent-wash px-6 py-5">
+              <div className="text-[15px] font-semibold text-accent-deep">Dizayner bilan aniqlashtiriladi</div>
+              <p className="mt-1 text-[13px] text-accent-deep/75">AI bularni o&apos;ylab topmadi — matnda yo&apos;q edi.</p>
+              <ul className="mt-4 grid grid-cols-2 gap-x-8 gap-y-2.5">
+                {tp.missingInfo.map(m => (
+                  <li key={m} className="flex gap-3 text-[15px]">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="mt-0.5 shrink-0 text-accent"><circle cx="8" cy="8" r="7.25" fill="none" stroke="currentColor" /><path d="M8 4.5v7M4.5 8h7" stroke="currentColor" /></svg>
+                    {m}
                   </li>
                 ))}
-              </ol>
-            </section>
+              </ul>
+            </div>
           )}
-        </>
+        </div>
       )}
-
-      {!tp && tz.deliverables.length > 0 && (
-        <ul className="space-y-2 px-10 py-8 text-[15px]">{tz.deliverables.map(d => <li key={d}>— {d}</li>)}</ul>
-      )}
-
-      <footer className="flex items-center justify-between border-t border-ink px-10 py-4 text-[11px] uppercase tracking-[0.2em] text-muted">
-        <span>{tz.tags.slice(0, 6).join("  ·  ")}</span>
-        <span>{tz.suggestedDeadlineDays ? `Muddat taxmini: ${tz.suggestedDeadlineDays} kun` : "Fashire · AI tech pack"}</span>
-      </footer>
+      {!tp && tz.deliverables.length > 0 && <ul className="relative space-y-2 px-10 pb-8 text-[15px]">{tz.deliverables.map(d => <li key={d}>— {d}</li>)}</ul>}
     </article>
   );
 }

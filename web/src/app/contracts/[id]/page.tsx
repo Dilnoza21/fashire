@@ -31,7 +31,7 @@ function Timeline({ c }: { c: Contract }) {
           <li key={s.key} className="relative pt-6">
             <div className={`absolute left-0 right-0 top-0 h-px ${i <= idx ? "bg-ink" : "bg-line"}`} />
             <div className={`absolute -top-[4px] left-0 h-[9px] w-[9px] rounded-full border ${current ? "border-accent bg-accent" : done ? "border-ink bg-ink" : "border-line-strong bg-paper"}`} />
-            <div className={`text-[12px] uppercase tracking-[0.18em] ${current ? "text-accent" : done ? "text-ink" : "text-muted"}`}>
+            <div className={`text-[14px] font-medium ${current ? "text-accent" : done ? "text-ink" : "text-muted"}`}>
               {i === 3 && alt ? (c.status === "Disputed" ? "Nizo ochilgan" : "Mijozga qaytarildi") : s.label}
             </div>
             <div className="mt-1.5 text-[12px] text-muted">{dates[i] && i <= idx ? dateTime(dates[i]) : " "}</div>
@@ -92,9 +92,9 @@ function Deliverable({ c, isDesigner, onChange }: { c: Contract; isDesigner: boo
 
   if (c.watermarkedPreviewUrl) return (
     <figure className="animate-fade">
-      <div className="relative border border-ink bg-paper-deep p-6">
+      <div className="relative rounded-[24px] border rule bg-white/60 bg-paper-deep p-6">
         <img src={c.watermarkedPreviewUrl} alt="Suv belgili preview" className="mx-auto max-h-[640px] w-auto" />
-        <span className="absolute left-0 top-0 bg-ink px-4 py-2 text-[10px] uppercase tracking-[0.22em] text-paper">Preview · Escrow</span>
+        <span className="absolute left-0 top-0 m-3 rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-paper">Preview · Escrow</span>
       </div>
       <figcaption className="mt-3 flex justify-between text-[13px] text-muted">
         <span>Suv belgili, past sifatli nusxa. Asl fayl tasdiqdan keyin ochiladi.</span><span>{c.deliverableFileName}</span>
@@ -113,7 +113,7 @@ function Deliverable({ c, isDesigner, onChange }: { c: Contract; isDesigner: boo
     <div>
       <input ref={input} type="file" hidden accept="image/*,.pdf,.zip,.dxf,.plt" onChange={e => setFile(e.target.files?.[0] ?? null)} />
       <button onClick={() => input.current?.click()} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); setFile(e.dataTransfer.files[0] ?? null); }}
-        className="flex aspect-[4/3] w-full flex-col items-center justify-center border border-dashed border-line-strong transition-colors hover:border-ink">
+        className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-[24px] border border-dashed border-line-strong transition-colors hover:border-ink">
         <span className="display text-[44px]">{file ? file.name : "Tayyor ishni yuklang"}</span>
         <span className="mt-3 text-[14px] text-muted">{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · boshqa fayl tanlash uchun bosing` : "Rasm ustiga avtomatik ravishda \"PREVIEW — ESCROW\" suv belgisi qo'yiladi"}</span>
       </button>
@@ -165,7 +165,7 @@ export default function ContractPage() {
     <Container className="py-16">
       <header className="grid grid-cols-12 gap-12">
         <div className="col-span-8 stagger">
-          <Eyebrow>Bitim · FSH—{c.id.slice(0, 6).toUpperCase()}</Eyebrow>
+          <span className="rounded-full bg-white/70 px-3 py-1 text-[13px] font-medium ring-1 ring-black/5">Bitim FSH—{c.id.slice(0, 6).toUpperCase()}</span>
           <h1 className="display mt-5 text-[60px]">{c.orderTitle}</h1>
           <div className="mt-6 flex gap-12 text-[15px]">
             <div><span className="eyebrow mr-3">Buyurtmachi</span>{c.clientName}</div>
@@ -173,7 +173,7 @@ export default function ContractPage() {
           </div>
         </div>
         <div className="col-span-4 flex items-end justify-end">
-          {(isClient || isDesigner) && <Link href={`/chat/${c.orderId}?peer=${peer}`} className="eyebrow border border-ink px-6 py-3.5 !text-ink transition-colors hover:bg-ink hover:!text-paper">Chatni ochish →</Link>}
+          {(isClient || isDesigner) && <Link href={`/chat/${c.orderId}?peer=${peer}`} className="eyebrow rounded-[24px] border rule bg-white/60 px-6 py-3.5 !text-ink transition-colors hover:bg-ink hover:!text-paper">Chatni ochish →</Link>}
         </div>
       </header>
 
@@ -184,7 +184,7 @@ export default function ContractPage() {
           <Deliverable c={c} isDesigner={isDesigner} onChange={reload} />
           {c.previewStatus === "Ready" && <Originality c={c} />}
           {c.dispute && (
-            <div className="border-l-2 border-ink bg-paper-deep px-8 py-6">
+            <div className="border-l rule bg-paper-deep px-8 py-6">
               <Eyebrow>Nizo · {c.dispute.status === "Open" ? "admin ko'rib chiqmoqda" : "hal qilingan"}</Eyebrow>
               <p className="mt-3 text-[15px]">{c.dispute.reason}</p>
               {c.dispute.adminNote && <p className="mt-3 text-[14px] text-muted">Admin: {c.dispute.adminNote}</p>}
@@ -193,8 +193,8 @@ export default function ContractPage() {
         </section>
 
         <aside className="col-span-4 self-start">
-          <div className="border border-ink">
-            <div className="border-b border-ink px-7 py-4"><Eyebrow className="!text-ink">Hisob-kitob</Eyebrow></div>
+          <div className="rounded-[24px] border rule bg-white/60">
+            <div className="border-b rule px-7 py-4"><Eyebrow className="!text-ink">Hisob-kitob</Eyebrow></div>
             <dl className="px-7">
               <div className="flex items-baseline justify-between border-b rule py-5"><dt className="eyebrow">Bitim summasi</dt><dd className="display text-[26px]">{som(c.totalAmount)}</dd></div>
               <div className="flex items-baseline justify-between border-b rule py-5">
@@ -224,7 +224,7 @@ export default function ContractPage() {
                 ) : (
                   <div className="animate-rise space-y-3 border rule p-5">
                     <textarea rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="Nizo sababi"
-                      className="w-full resize-none border-b border-line-strong bg-transparent py-2 text-[15px] outline-none focus:border-ink" />
+                      className="w-full resize-none rounded-2xl border border-line bg-white/70 px-4 py-2 text-[15px] outline-none focus:border-ink" />
                     <Button variant="ghost" className="w-full" busy={busy === "dispute"} disabled={reason.trim().length < 5}
                       onClick={() => act("dispute", () => api(`/api/contracts/${c.id}/dispute`, { body: { reason } }))}>Nizoni yuborish</Button>
                   </div>
@@ -236,7 +236,7 @@ export default function ContractPage() {
               <div className="space-y-5">
                 <VerifiedMark label="Bitim yakunlandi · dizayner portfoliosiga tasdiqlangan ish qo'shildi" />
                 {c.hasDeliverable && (link ? (
-                  <a href={link.url} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center bg-ink text-[12px] uppercase tracking-[0.2em] text-paper hover:bg-accent">Asl faylni yuklab olish</a>
+                  <a href={link.url} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper hover:bg-accent">Asl faylni yuklab olish</a>
                 ) : (
                   <Button className="h-14 w-full" busy={busy === "link"}
                     onClick={() => act("link", async () => setLink(await api<DeliverableLink>(`/api/contracts/${c.id}/deliverable`)))}>Asl faylni ochish</Button>

@@ -11,7 +11,7 @@ export function MatchCard({ m, rank, profile }: { m: DesignerMatch; rank: number
   const lead = rank === 1;
 
   return (
-    <article className={`group flex flex-col border bg-[#fffdfa] transition-shadow duration-500 hover:shadow-[0_18px_40px_-24px_rgba(17,17,17,0.35)] ${lead ? "border-ink" : "rule"}`}>
+    <article className={`group flex flex-col overflow-hidden rounded-[26px] border rule bg-white/70 transition-shadow duration-500 hover:shadow-[0_18px_40px_-24px_rgba(17,17,17,0.35)] ${lead ? "border-ink" : "rule"}`}>
       <div className="grid h-[340px] grid-cols-[2fr_1fr] grid-rows-2 gap-px bg-line">
         {[0, 1, 2].map(i => (
           <div key={i} className={`overflow-hidden bg-paper-deep ${i === 0 ? "row-span-2" : ""}`}>

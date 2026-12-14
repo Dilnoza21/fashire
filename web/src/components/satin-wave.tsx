@@ -28,8 +28,9 @@ export function SatinWave({ className = "", drift = 14 }: { className?: string; 
     return () => { removeEventListener("pointermove", onMove); io.disconnect(); cancelAnimationFrame(raf); };
   }, [drift]);
   return (
-    <div aria-hidden className={`pointer-events-none ${className}`}>
-      <div ref={ref} className="satin h-full w-full animate-[satin-in_350ms_cubic-bezier(0.16,1,0.3,1)_both] will-change-transform" />
+    <div aria-hidden className={`pointer-events-none animate-[satin-in_350ms_cubic-bezier(0.16,1,0.3,1)_both] ${className}`}>
+      {/* Entrance animates the wrapper; the drift transform lives on the child so the two never fight. */}
+      <div ref={ref} className="satin h-full w-full will-change-transform" />
     </div>
   );
 }

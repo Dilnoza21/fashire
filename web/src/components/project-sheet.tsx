@@ -18,15 +18,23 @@ export function ProjectSheet({ project, onClose }: { project: Project | null; on
 
   useEffect(() => {
     if (project) {
-      returnTo.current = document.activeElement as HTMLElement;
+      if (!shown) returnTo.current = document.activeElement as HTMLElement;
       setShown(project);
-      requestAnimationFrame(() => { setOpen(true); closeRef.current?.focus({ preventScroll: true }); });
     } else if (shown) {
       setOpen(false);
       const t = setTimeout(() => { setShown(null); returnTo.current?.focus({ preventScroll: true }); }, 220);
       return () => clearTimeout(t);
     }
   }, [project]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mount off-screen first, then slide in on the next frame so the transition has a start state.
+  useEffect(() => {
+    if (!shown || !project) return;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setOpen(true)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [shown, project]);
+  useEffect(() => { if (open) closeRef.current?.focus({ preventScroll: true }); }, [open]);
 
   useEffect(() => {
     if (!shown) return;
@@ -44,7 +52,7 @@ export function ProjectSheet({ project, onClose }: { project: Project | null; on
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div onClick={onClose} className={`absolute inset-0 bg-ink/30 backdrop-blur-[2px] transition-opacity ${open ? "opacity-100 duration-300" : "opacity-0 duration-200"}`} />
       <aside className={`absolute inset-y-3 right-3 flex w-[min(620px,calc(100vw-24px))] flex-col overflow-hidden rounded-[28px] bg-paper shadow-[0_30px_80px_-30px_rgba(14,14,17,0.6)]
-        transition-[transform,opacity] motion-reduce:transform-none ${open ? "translate-x-0 opacity-100 duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)]" : "translate-x-[104%] opacity-60 duration-[220ms] ease-in"}`}>
+        transition-[transform,opacity] motion-reduce:transform-none ${open ? "translate-x-0 opacity-100 duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)]" : "translate-x-[104%] opacity-0 duration-[220ms] ease-in"}`}>
         <div className="flex items-center justify-between px-7 pb-3 pt-5">
           <span className="text-[14px] text-muted">{designer.fullName}</span>
           <button ref={closeRef} onClick={onClose} aria-label="Yopish"

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "ghost"; busy?: boolean };
 
-/** Editorial button: square corners, uppercase tracking, ink or bordeaux fill. */
+/** Pill button: ink, cobalt or silver-sheen fill; presses down to 97% on pointer-down. */
 export function Button({ variant = "primary", busy, className = "", children, disabled, ...rest }: BtnProps) {
   const styles = {
     primary: "bg-ink text-paper hover:bg-[#26262c]",

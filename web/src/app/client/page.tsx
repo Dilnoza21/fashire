@@ -26,7 +26,7 @@ function Row({ href, title, meta, right, accent }: { href: string; title: string
 function Section({ title, count, children, empty }: { title: string; count?: number; children: React.ReactNode; empty: string }) {
   return (
     <section className="mt-20">
-      <div className="flex items-end justify-between border-b border-ink pb-5"><h2 className="display text-[40px]">{title}</h2><Eyebrow>{count ?? 0}</Eyebrow></div>
+      <div className="flex items-end justify-between border-b rule pb-5"><h2 className="display text-[40px]">{title}</h2><Eyebrow>{count ?? 0}</Eyebrow></div>
       {count ? children : <p className="py-10 text-[15px] text-muted">{empty}</p>}
     </section>
   );
@@ -45,8 +45,8 @@ export default function Cabinet() {
   if (!session) return <PageLoading />;
   return (
     <Container className="py-16">
-      <Eyebrow>Kabinet · {role === "Client" ? "Buyurtmachi" : "Dizayner"}</Eyebrow>
-      <h1 className="display mt-5 text-[80px]">{session.user.fullName}</h1>
+      <h1 className="display text-[80px]">{session.user.fullName}</h1>
+      <p className="mt-3 text-[16px] text-muted">{role === "Client" ? "Buyurtmachi kabineti" : "Dizayner kabineti"}</p>
       {error && <div className="mt-12"><ErrorState message={error} onRetry={reload} /></div>}
       {!data && !error && <PageLoading />}
       {data && (

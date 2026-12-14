@@ -44,15 +44,16 @@ function LoginForm() {
   return (
     <div className="grid min-h-[calc(100vh-80px)] grid-cols-[1.1fr_1fr]">
       <section className="relative flex flex-col justify-between overflow-hidden border-r rule bg-paper-deep px-16 py-20">
-        <Eyebrow>Kirish</Eyebrow>
+        <div aria-hidden className="satin absolute inset-x-[-20%] top-[-6%] h-[46%] opacity-80" />
+        <span />
         <div className="stagger">
-          <h1 className="display text-[88px] leading-[0.95]">Har bir chok<br /><em className="text-accent">kafolatlangan.</em></h1>
+          <h1 className="display relative text-[88px] leading-[0.95]">Har bir chok<br /><em>kafolatlangan.</em></h1>
           <p className="mt-10 max-w-md text-[17px] leading-relaxed text-ink-soft">
             Buyurtmachi pulni platformaga to&apos;laydi, dizayner ishni suv belgisi bilan topshiradi, pul faqat tasdiqdan keyin o&apos;tadi.
           </p>
         </div>
         <div className="flex gap-16 border-t rule pt-8">
-          {[["Escrow", "kafolatli to'lov"], ["AI", "tech pack va moslik"], ["Anti-Leak", "xavfsiz chat"]].map(([a, b]) => (
+          {[["Escrow", "kafolatli to'lov"], ["AI", "dizayn brifi va moslik"], ["Anti-Leak", "xavfsiz chat"]].map(([a, b]) => (
             <div key={a}><div className="display text-2xl">{a}</div><div className="eyebrow mt-1">{b}</div></div>
           ))}
         </div>
@@ -64,9 +65,9 @@ function LoginForm() {
           <div className="mt-5 space-y-3">
             {Object.entries(DEMO).map(([key, d]) => (
               <button key={key} onClick={() => verify(d.phone, DEV_CODE, d.role, key)} disabled={!!busy}
-                className="group flex w-full items-center justify-between border border-ink px-6 py-5 text-left transition-colors duration-300 hover:bg-ink hover:text-paper disabled:opacity-50">
+                className="group flex w-full items-center justify-between rounded-[20px] border rule bg-white/60 px-6 py-5 text-left transition-[background-color,color,transform] duration-200 active:scale-[0.98] hover:bg-ink hover:text-paper disabled:opacity-50">
                 <span>
-                  <span className="block text-[12px] font-medium uppercase tracking-[0.18em]">{d.label}</span>
+                  <span className="block text-[14px] font-medium">{d.label}</span>
                   <span className="mt-1.5 block text-[13px] text-muted group-hover:text-paper/70">{d.who} · {d.phone}</span>
                 </span>
                 <span className="text-xl transition-transform duration-300 group-hover:translate-x-1">
@@ -82,21 +83,21 @@ function LoginForm() {
             <label className="block">
               <Eyebrow>Telefon raqam</Eyebrow>
               <input value={phone} onChange={e => setPhone(e.target.value)} disabled={step === "code"}
-                className="mt-2 w-full border-b border-line-strong bg-transparent py-3 text-xl outline-none transition-colors focus:border-ink disabled:text-muted" />
+                className="mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-3 text-xl outline-none transition-colors focus:border-ink disabled:text-muted" />
             </label>
             {step === "code" && (
               <div className="animate-rise space-y-6">
                 <label className="block">
                   <Eyebrow>SMS kod · dev rejimda {DEV_CODE}</Eyebrow>
                   <input value={code} onChange={e => setCode(e.target.value)} autoFocus inputMode="numeric" maxLength={6}
-                    className="mt-2 w-full border-b border-line-strong bg-transparent py-3 text-xl tracking-[0.5em] outline-none focus:border-ink" />
+                    className="mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-3 text-xl tracking-[0.5em] outline-none focus:border-ink" />
                 </label>
                 <div>
                   <Eyebrow>Yangi bo&apos;lsangiz, rolingiz</Eyebrow>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {(["Client", "Designer"] as Role[]).map(r => (
                       <button type="button" key={r} onClick={() => setRole(r)}
-                        className={`border py-3 text-[12px] uppercase tracking-[0.18em] transition-colors ${role === r ? "border-ink bg-ink text-paper" : "rule text-muted hover:border-ink"}`}>
+                        className={`rounded-full border py-3 text-[14px] font-medium transition-colors ${role === r ? "border-ink bg-ink text-paper" : "rule text-muted hover:border-ink"}`}>
                         {r === "Client" ? "Buyurtmachi" : "Dizayner"}
                       </button>
                     ))}

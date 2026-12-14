@@ -27,7 +27,7 @@ function Work({ w, i, large }: { w: PortfolioItem; i: number; large: boolean }) 
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-            {w.aiTags.map(t => <span key={t} className="text-[11px] uppercase tracking-[0.14em] text-accent">#{tag(t)}</span>)}
+            {w.aiTags.map(t => <span key={t} className="text-[11px] text-accent">#{tag(t)}</span>)}
           </div>
         </div>
       </figcaption>
@@ -37,7 +37,7 @@ function Work({ w, i, large }: { w: PortfolioItem; i: number; large: boolean }) 
 
 function StyleColumn({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="border-t border-ink pt-6">
+    <div className="border-t rule pt-6">
       <Eyebrow>{title}</Eyebrow>
       {items.length ? (
         <ol className="mt-5 space-y-2">
@@ -74,9 +74,8 @@ export default function DesignerPage() {
       <Container className="pb-20 pt-16">
         <div className="grid grid-cols-12 gap-12">
           <div className="col-span-8 stagger">
-            <Eyebrow className="flex items-center gap-4">Dizayner · {d.city} {d.isPro && <ProMark />}</Eyebrow>
-            <h1 className="display mt-6 text-[112px] leading-[0.92]">{d.fullName.split(" ").map((p, i) => <span key={i} className="block">{i === 1 ? <em>{p}</em> : p}</span>)}</h1>
-            <p className="mt-8 text-[20px] text-ink-soft">{d.specialization}</p>
+            <h1 className="display text-[112px] leading-[0.92]">{d.fullName.split(" ").map((p, i) => <span key={i} className="block">{i === 1 ? <em>{p}</em> : p}</span>)}</h1>
+            <p className="mt-8 flex items-center gap-3 text-[20px] text-ink-soft">{d.specialization} · {d.city} {d.isPro && <ProMark />}</p>
           </div>
           <div className="col-span-4 flex flex-col justify-end">
             <p className="display text-[22px] italic leading-relaxed text-ink-soft">{d.bio}</p>
@@ -123,12 +122,12 @@ export default function DesignerPage() {
       </section>
 
       <Container className="py-20">
-        <div className="flex items-end justify-between border-b border-ink pb-6">
+        <div className="flex items-end justify-between border-b rule pb-6">
           <h2 className="display text-[56px]">Portfolio</h2>
           <div className="flex gap-8">
             {[["Barchasi", false, d.portfolio.length], ["Tasdiqlangan", true, verified.length]].map(([label, v, n]) => (
               <button key={String(label)} onClick={() => setOnlyVerified(v as boolean)}
-                className={`eyebrow pb-1 transition-colors ${onlyVerified === v ? "border-b border-ink !text-ink" : "hover:!text-ink"}`}>{label} · {n}</button>
+                className={`eyebrow pb-1 transition-colors ${onlyVerified === v ? "border-b rule !text-ink" : "hover:!text-ink"}`}>{label} · {n}</button>
             ))}
           </div>
         </div>

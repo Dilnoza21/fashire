@@ -8,7 +8,7 @@ const bodoni = Bodoni_Moda({ variable: "--font-bodoni", subsets: ["latin", "lati
 
 export const metadata: Metadata = {
   title: "Fashire — moda dizaynerlari uchun kafolatli platforma",
-  description: "Buyurtmachi va moda dizaynerlari uchun escrow, AI tech pack va tasdiqlangan portfolio.",
+  description: "Buyurtmachi va moda dizaynerlari uchun escrow, AI dizayn brifi va tasdiqlangan portfolio.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

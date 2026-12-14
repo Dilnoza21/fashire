@@ -11,7 +11,7 @@ import { AiThinking, Button, Container, ErrorState, Eyebrow, Notice, PageLoading
 import { MatchCard } from "@/components/match-card";
 import { TechPackSheet, techPackTitle } from "@/components/tech-pack-sheet";
 
-const MATCH_STEPS = ["Buyurtma tech packi o'qilmoqda", "Dizaynerlar portfoliosi solishtirilmoqda", "Tasdiqlangan ishlar va baholar hisobga olinmoqda", "AI eng mos 3 dizaynerni tanlamoqda"];
+const MATCH_STEPS = ["Buyurtma brifi o'qilmoqda", "Dizaynerlar portfoliosi solishtirilmoqda", "Tasdiqlangan ishlar va baholar hisobga olinmoqda", "AI eng mos 3 dizaynerni tanlamoqda"];
 const STATUS = { Open: "Ochiq", InProgress: "Bajarilmoqda", Completed: "Yakunlangan", Cancelled: "Bekor qilingan" } as Record<string, string>;
 
 function Matches({ orderId }: { orderId: string }) {
@@ -23,10 +23,9 @@ function Matches({ orderId }: { orderId: string }) {
 
   return (
     <section className="mt-20">
-      <div className="flex items-end justify-between border-b border-ink pb-6">
+      <div className="flex items-end justify-between border-b rule pb-6">
         <div>
-          <Eyebrow className="!text-accent">AI moslashtirish</Eyebrow>
-          <h2 className="display mt-3 text-[56px]">Mos dizaynerlar</h2>
+          <h2 className="display text-[56px]">Mos dizaynerlar</h2>
         </div>
         <p className="max-w-md text-right text-[14px] leading-relaxed text-ink-soft">
           Reyting reklama yoki ovoz balandligidan emas, dizaynerning aynan shu kiyim va ish turi bo&apos;yicha haqiqiy, platformada tasdiqlangan ishlaridan tuziladi.
@@ -60,7 +59,7 @@ function Proposals({ orderId, open }: { orderId: string; open: boolean }) {
 
   return (
     <section className="mt-24">
-      <div className="flex items-end justify-between border-b border-ink pb-6">
+      <div className="flex items-end justify-between border-b rule pb-6">
         <h2 className="display text-[44px]">Arizalar</h2>
         <Eyebrow>{data ? `${data.length} ta ariza · PRO dizaynerlar tepada` : ""}</Eyebrow>
       </div>
@@ -100,10 +99,10 @@ function ProposalForm({ order, onDone }: { order: Order; onDone: () => void }) {
     try { await api(`/api/orders/${order.id}/proposals`, { body: { proposedPrice: price, proposedDays: days, coverLetter: letter } }); onDone(); }
     catch (e) { setError(errorMessage(e)); setBusy(false); }
   };
-  const input = "mt-2 w-full border-b border-line-strong bg-transparent py-2 text-[17px] outline-none focus:border-ink";
+  const input = "mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-2 text-[17px] outline-none focus:border-ink";
   return (
-    <section className="mt-20 grid grid-cols-12 gap-12 border-t border-ink pt-10">
-      <div className="col-span-4"><Eyebrow>Dizayner uchun</Eyebrow><h2 className="display mt-3 text-[44px]">Ariza yuborish</h2></div>
+    <section className="mt-20 grid grid-cols-12 gap-12 border-t rule pt-10">
+      <div className="col-span-4"><h2 className="display text-[44px]">Ariza yuborish</h2><p className="mt-3 text-[15px] text-muted">Narx, muddat va qisqa xat.</p></div>
       <div className="col-span-8 space-y-7">
         <div className="grid grid-cols-2 gap-8">
           <label><span className="eyebrow">Narx, so&apos;m</span><input type="number" value={price} onChange={e => setPrice(Number(e.target.value))} className={input} /></label>
@@ -135,7 +134,7 @@ function OrderPage() {
       {isNew && <div className="mb-10 max-w-xl"><Notice tone="ok">Buyurtma joylandi. AI endi portfolio asosida eng mos dizaynerlarni tanlaydi.</Notice></div>}
       <header className="grid grid-cols-12 gap-12 border-b rule pb-12">
         <div className="col-span-8 stagger">
-          <Eyebrow>Buyurtma · {STATUS[order.status] ?? order.status}{order.isUrgentTop && <span className="ml-3 !text-accent">· Shoshilinch</span>}</Eyebrow>
+          <div className="flex gap-2"><span className="rounded-full bg-white/70 px-3 py-1 text-[13px] font-medium ring-1 ring-black/5">{STATUS[order.status] ?? order.status}</span>{order.isUrgentTop && <span className="rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-white">Shoshilinch</span>}</div>
           <h1 className="display mt-5 text-[64px]">{title}</h1>
           <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-ink-soft">{order.rawDescription}</p>
         </div>
@@ -153,8 +152,8 @@ function OrderPage() {
 
       {order.structuredTz && (
         <section className="mt-24">
-          <div className="border-b border-ink pb-6"><Eyebrow>Hujjat</Eyebrow><h2 className="display mt-3 text-[44px]">Texnik topshiriq</h2></div>
-          <div className="mt-10 max-w-[1100px]"><TechPackSheet tz={{ ...order.structuredTz, title }} reference={`FSH—${order.id.slice(0, 6).toUpperCase()}`} /></div>
+          <h2 className="display text-[44px]">Dizayn brifi</h2>
+          <div className="mt-8 max-w-[1100px]"><TechPackSheet tz={{ ...order.structuredTz, title }} reference={`FSH—${order.id.slice(0, 6).toUpperCase()}`} /></div>
         </section>
       )}
     </Container>

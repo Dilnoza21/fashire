@@ -72,12 +72,11 @@ export default function NewOrderPage() {
     <Container className="py-16">
       <div className="grid grid-cols-12 gap-x-12 border-b rule pb-12">
         <div className="col-span-7 stagger">
-          <Eyebrow>Yangi buyurtma · 01</Eyebrow>
-          <h1 className="display mt-5 text-[76px]">Bir gap yozing.<br /><em className="text-accent">AI tech pack</em> tuzadi.</h1>
+          <h1 className="display text-[76px]">Bir gap yozing —<br /><em>dizayn brifi</em> tayyor.</h1>
         </div>
         <p className="col-span-4 col-start-9 self-end text-[16px] leading-relaxed text-ink-soft">
-          Oddiy so&apos;zlar bilan nima kerakligini yozing. AI uni kiyim turi, siluet, o&apos;lchamlar, kerakli ishlar va narx bilan tuzilgan texnik
-          hujjatga aylantiradi — va nimani aniqlashtirish kerakligini ochiq aytadi.
+          Oddiy so&apos;zlar bilan nima kerakligini yozing. AI uni kiyim turi, siluet, o&apos;lchamlar, kerakli ishlar va narx bilan tuzilgan dizayn
+          brifiga aylantiradi — va nimani aniqlashtirish kerakligini ochiq aytadi.
         </p>
       </div>
 
@@ -85,7 +84,7 @@ export default function NewOrderPage() {
         <section className="col-span-8">
           <label htmlFor="brief" className="eyebrow">Buyurtma tavsifi</label>
           <textarea id="brief" value={text} onChange={e => setText(e.target.value)} rows={3}
-            className="display mt-4 w-full resize-none border-b border-line-strong bg-transparent pb-6 text-[30px] leading-snug outline-none transition-colors focus:border-ink" />
+            className="display mt-4 w-full resize-none rounded-[24px] border border-line bg-white/70 p-7 focus:border-ink text-[30px] leading-snug outline-none transition-colors focus:border-ink" />
           <div className="mt-3 flex justify-between text-[12px] text-muted"><span>Masalan: kiyim, kim uchun, o&apos;lchamlar, partiya, qanday ish kerak</span><span>{text.length} belgi</span></div>
         </section>
 
@@ -101,7 +100,7 @@ export default function NewOrderPage() {
           ) : (
             <button onClick={() => fileRef.current?.click()}
               onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); pickSketch(e.dataTransfer.files[0]); }}
-              className="mt-4 flex aspect-[16/9] w-full flex-col items-center justify-center border border-dashed border-line-strong text-muted transition-colors hover:border-ink hover:text-ink">
+              className="mt-4 flex aspect-[16/9] w-full flex-col items-center justify-center rounded-[24px] border border-dashed border-line-strong text-muted transition-colors hover:border-ink hover:text-ink">
               <span className="display text-5xl font-light">+</span>
               <span className="mt-3 text-[13px]">Eskizni shu yerga tashlang yoki tanlang</span>
               <span className="eyebrow mt-1 !text-[10px]">JPG · PNG · WEBP, 5 MB gacha</span>
@@ -126,21 +125,21 @@ export default function NewOrderPage() {
               <Eyebrow>Joylashdan oldin</Eyebrow>
               <div className="mt-6 space-y-7">
                 <label className="block"><span className="eyebrow">Sarlavha</span>
-                  <input value={title} onChange={e => setTitle(e.target.value)} className="mt-2 w-full border-b border-line-strong bg-transparent py-2 text-[17px] outline-none focus:border-ink" /></label>
+                  <input value={title} onChange={e => setTitle(e.target.value)} className="mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-2 text-[17px] outline-none focus:border-ink" /></label>
                 <div className="grid grid-cols-2 gap-6">
                   <label className="block"><span className="eyebrow">Byudjet, so&apos;m</span>
                     <input type="number" value={budget} min={50000} step={50000} onChange={e => setBudget(Number(e.target.value))}
-                      className="mt-2 w-full border-b border-line-strong bg-transparent py-2 text-[17px] outline-none focus:border-ink" />
+                      className="mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-2 text-[17px] outline-none focus:border-ink" />
                     <span className="mt-1.5 block text-[12px] text-muted">{som(budget)}</span></label>
                   <label className="block"><span className="eyebrow">Muddat, kun</span>
                     <input type="number" value={days} min={1} max={180} onChange={e => setDays(Number(e.target.value))}
-                      className="mt-2 w-full border-b border-line-strong bg-transparent py-2 text-[17px] outline-none focus:border-ink" /></label>
+                      className="mt-2 w-full rounded-2xl border border-line bg-white/70 px-4 py-2 text-[17px] outline-none focus:border-ink" /></label>
                 </div>
 
-                <label className={`flex cursor-pointer gap-4 border p-5 transition-colors ${top ? "border-accent bg-accent-wash" : "rule hover:border-ink"}`}>
+                <label className={`flex cursor-pointer gap-4 rounded-[20px] border p-5 transition-colors ${top ? "border-accent bg-accent-wash" : "rule hover:border-ink"}`}>
                   <input type="checkbox" checked={top} onChange={e => setTop(e.target.checked)} className="mt-1 accent-[#7a1f2b]" />
                   <span>
-                    <span className="block text-[12px] font-medium uppercase tracking-[0.18em]">Shoshilinch / Top qilish</span>
+                    <span className="block text-[14px] font-medium">Shoshilinch / Top qilish</span>
                     <span className="mt-1 block text-[13px] text-ink-soft">Lentaning eng tepasida 7 kun · {som(TOP_PRICE)}</span>
                   </span>
                 </label>
@@ -148,7 +147,7 @@ export default function NewOrderPage() {
                   <div className="grid animate-fade grid-cols-2 gap-3">
                     {(["PaymeSandbox", "ClickSandbox"] as const).map(p => (
                       <button key={p} onClick={() => setProvider(p)}
-                        className={`border py-3 text-[12px] uppercase tracking-[0.18em] ${provider === p ? "border-ink bg-ink text-paper" : "rule text-muted"}`}>
+                        className={`rounded-full border py-3 text-[14px] font-medium ${provider === p ? "border-ink bg-ink text-paper" : "rule text-muted"}`}>
                         {p === "PaymeSandbox" ? "Payme" : "Click"}
                       </button>
                     ))}

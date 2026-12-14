@@ -44,7 +44,7 @@
     font-variant-numeric: lining-nums tabular-nums; }
   .display em, .accent-serif { font-family: var(--font-accent); font-style: italic; font-weight: 400; font-stretch: 100%; letter-spacing: -0.01em; }
   .wide { font-stretch: 125%; }
-  .eyebrow { font-size: 11px; line-height: 1.4; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; font-stretch: 118%; color: var(--color-muted); }
+  .eyebrow { font-size: 13px; line-height: 1.4; font-weight: 500; color: var(--color-muted); }
   .rule { border-color: var(--color-line); }
   .link-underline { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; text-decoration-thickness: 1px;
     transition: text-decoration-color 0.2s ease; }
