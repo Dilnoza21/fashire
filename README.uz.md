@@ -31,7 +31,7 @@ Shu marketpleys yadrosi ustiga Fashire faqat modada ma'noga ega bo'lgan AI qo'sh
 | Dizayn va lekalalar ko'chiriladi | **Originallik tekshiruvi.** Har bir topshirilgan ishning perceptual hashi platformadagi boshqa dizaynerlarning barcha ishlari bilan solishtiriladi. |
 
 > [!NOTE]
-> **Loyiha holati.** **Backend** MVP doirasida **to'liq tayyor** va **99 ta unit test** hamda **53 ta tekshiruvdan iborat end-to-end to'plam** (REST va haqiqiy SignalR klient) bilan qoplangan. **Next.js veb ilova** buyurtmachi oqimi, AI moslashtirish, dizayner profillari, escrow bitimlar va chatni qamraydi. Admin veb interfeysi va Flutter dizayner ilovasi keyingi bosqich ([Rivojlanish rejasi](#rivojlanish-rejasi-va-cheklovlar)ga qarang).
+> **Loyiha holati.** **Backend** MVP doirasida **to'liq tayyor** va **99 ta unit test** hamda **53 ta tekshiruvdan iborat end-to-end to'plam** (REST va haqiqiy SignalR klient) bilan qoplangan. **Next.js veb ilova** buyurtmachi oqimi, AI moslashtirish, dizayner profillari, escrow bitimlar, chat va admin panelni (moliya, nizolar, Anti-Leak jurnali) qamraydi; interfeys o'zbek, rus va ingliz tillarida. Flutter dizayner ilovasi keyingi bosqich ([Rivojlanish rejasi](#rivojlanish-rejasi-va-cheklovlar)ga qarang).
 
 ## Mundarija
 
@@ -753,12 +753,11 @@ fashire/
 - [x] Backend: refresh tokenni almashtiradigan auth, portfolio + AI teglar, buyurtmalar + AI TZ, arizalar, Anti-Leak chat, escrow + suv belgisi, komissiya, PRO va boostlar (7/14 kun), nizolar, baholar, Hangfire joblari, seed ma'lumotlar
 - [x] Payme Merchant API va Click SHOP-API callbacklari, Redis SignalR backplane va presence, API Dockerfile
 - [x] Moda AI: tech pack qoralamalari (matn + referens rasm), Vision uslub profillari, ikki bosqichli dizayner moslashtirish, perceptual hash bilan originallik tekshiruvi
-- [x] Veb (Next.js 15): demo kirish, Top opsiyali AI tech pack buyurtma formasi, AI moslashtirish, arizalar, uslub xulosali dizayner portfoliosi, escrow bitim (to'lov oynasi, suv belgili preview, originallik, komissiya, tasdiqlash/nizo), real vaqt Anti-Leak chat, kabinet
+- [x] Veb (Next.js 15): demo kirish, Top opsiyali AI tech pack buyurtma formasi, AI moslashtirish, arizalar, uslub xulosali dizayner portfoliosi, escrow bitim (to'lov oynasi, suv belgili preview, originallik, komissiya, tasdiqlash/nizo), real vaqt Anti-Leak chat, kabinet, admin panel (moliya kartochkalari, nizolarni hal qilish, Anti-Leak jurnali, blokdan chiqarish), UZ/RU/EN interfeys, rolga qarab navigatsiya
 - [x] Unit testlar (99), E2E smoke to'plami (53 tekshiruv), to'lov callback to'plami (27 tekshiruv)
 
 **Keyingi**
 
-- [ ] **Veb admin panel** (moliya kartochkalari, nizolar, bloklangan xabarlar jurnali). API tayyor (`/api/admin/*`); interfeys hali qurilmagan.
 - [ ] **Mobil** (Flutter): buyurtmalar lentasi, arizalar, Anti-Leak banneri bilan chat, ish yuklash, portfolio, PRO/boost xaridi
 - [ ] **Productionga tayyorlash:** rate limiting, haqiqiy pul yechish (hozir yechib olish sandbox jurnal yozuvi), Payme/Click fiskalizatsiya ma'lumotlari, yuklama testi, CI pipeline, ImageSharp yangilanishi
 
